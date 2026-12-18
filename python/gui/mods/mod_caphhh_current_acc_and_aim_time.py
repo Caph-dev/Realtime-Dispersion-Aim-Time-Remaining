@@ -370,9 +370,36 @@ _LOCALIZATION = {
 }
 
 
+try:
+    STRING_TYPES = (basestring,)
+except NameError:
+    STRING_TYPES = (str,)
+
+try:
+    INTEGER_TYPES = (int, long)
+except NameError:
+    INTEGER_TYPES = (int,)
+
+
 _APPEARANCE_LANGUAGES = ('en', 'zh_cn', 'zh_tw', 'ru', 'uk', 'de', 'pl', 'fr', 'cs', 'es')
+_LANGUAGE_CODES = ('auto',) + _APPEARANCE_LANGUAGES
+_LANGUAGE_NATIVE_NAMES = {
+    'en': 'English',
+    'zh_cn': '简体中文',
+    'zh_tw': '繁體中文',
+    'ru': 'Русский',
+    'uk': 'Українська',
+    'de': 'Deutsch',
+    'pl': 'Polski',
+    'fr': 'Français',
+    'cs': 'Čeština',
+    'es': 'Español',
+}
 _APPEARANCE_LABELS = {
     'mod_name': 'Realtime Dispersion & Aim Time Remaining|实时散布与剩余缩圈时间|即時擴散與剩餘瞄準時間|Текущий разброс и оставшееся время сведения|Поточний розкид і час до зведення|Aktuelle Streuung und verbleibende Zielzeit|Aktualny rozrzut i czas do skupienia|Dispersion actuelle et temps de visée restant|Aktuální rozptyl a zbývající čas zaměření|Dispersión actual y tiempo de apuntamiento restante',
+    'language': 'Language|界面语言|介面語言|Язык интерфейса|Мова інтерфейсу|Sprache|Język|Langue|Jazyk|Idioma',
+    'language_auto': 'Auto (Game Client)|自动（跟随客户端）|自動（跟隨用戶端）|Авто (язык клиента)|Авто (мова клієнта)|Automatisch (Spielclient)|Automatyczny (klient gry)|Auto (client du jeu)|Automaticky (klient hry)|Automático (cliente)',
+    'language_tip': 'Choose UI language (Auto follows the WoT client language). Reopen settings after changing.|手动选择界面语言（自动则跟随游戏客户端语言）。更改后重新打开设置即可生效。|手動選擇介面語言（自動則跟隨遊戲用戶端語言）。變更後重新開啟設定即可生效。|Выбор языка интерфейса (Авто — язык клиента WoT). После смены откройте настройки заново.|Вибір мови інтерфейсу (Авто — мова клієнта WoT). Після зміни відкрийте налаштування знову.|UI-Sprache wählen (Automatisch folgt dem Spielclient). Einstellungen nach Änderung neu öffnen.|Wybierz język interfejsu (Automatyczny podąża za klientem WoT). Po zmianie otwórz ustawienia ponownie.|Choisissez la langue de l’interface (Auto suit le client WoT). Rouvrez les paramètres après modification.|Zvolte jazyk rozhraní (Automaticky podle klienta WoT). Po změně znovu otevřete nastavení.|Elige el idioma de la interfaz (Automático sigue al cliente de WoT). Vuelve a abrir los ajustes tras cambiarlo.',
     'minimal_labels': 'Show DISP / AIM labels|显示 DISP / AIM 标签|顯示 DISP / AIM 標籤|Показывать подписи DISP / AIM|Показувати підписи DISP / AIM|DISP / AIM anzeigen|Pokaż etykiety DISP / AIM|Afficher les libellés DISP / AIM|Zobrazit popisky DISP / AIM|Mostrar etiquetas DISP / AIM',
     'type_tab': 'Typography|文字|文字|Текст|Текст|Schrift|Tekst|Texte|Písmo|Texto',
     'layout_tab': 'Layout|布局|版面|Размещение|Розміщення|Layout|Układ|Disposition|Rozvržení|Diseño',
@@ -420,19 +447,59 @@ for _key, _labels in _APPEARANCE_LABELS.items():
         _LOCALIZATION[_lang][_key] = _translation
 del _APPEARANCE_LABELS, _key, _labels, _lang, _translation
 
-def _client_text():
-    try:
-        from helpers import getLanguageCode
-        language, _, variant = getLanguageCode().lower().replace('-', '_').partition('_')
-    except (ImportError, AttributeError, TypeError):
-        return _LOCALIZATION['en']
+def _normalize_language_code(raw_code):
+    if not isinstance(raw_code, STRING_TYPES):
+        return 'auto'
+    code = raw_code.strip().lower().replace('-', '_')
+    if not code or code == 'auto':
+        return 'auto'
+    language, _, variant = code.partition('_')
     if language == 'zh':
         # An explicit script takes precedence over the region, as in zh-Hans-HK.
         traditional = variant.partition('_')[0] in ('hant', 'tw', 'hk', 'mo')
-        language = 'zh_tw' if traditional else 'zh_cn'
-    elif language == 'ua':
-        language = 'uk'
-    return _LOCALIZATION.get(language, _LOCALIZATION['en'])
+        return 'zh_tw' if traditional else 'zh_cn'
+    if language == 'ua':
+        return 'uk'
+    if code in _LOCALIZATION:
+        return code
+    if language in _LOCALIZATION:
+        return language
+    return 'auto'
+
+
+def _detect_client_language_code():
+    raw = None
+    try:
+        from helpers import getLanguageCode
+        raw = getLanguageCode()
+    except (ImportError, AttributeError, TypeError):
+        try:
+            from helpers import getClientLanguage
+            raw = getClientLanguage()
+        except (ImportError, AttributeError, TypeError):
+            return 'en'
+    if not raw or not isinstance(raw, STRING_TYPES):
+        return 'en'
+    code = _normalize_language_code(raw)
+    return code if code in _LOCALIZATION else 'en'
+
+
+def _resolve_language_code(requested_lang='auto'):
+    code = _normalize_language_code(requested_lang)
+    if code == 'auto':
+        return _detect_client_language_code()
+    return code if code in _LOCALIZATION else 'en'
+
+
+def _client_text(requested_lang='auto'):
+    return _LOCALIZATION.get(_resolve_language_code(requested_lang), _LOCALIZATION['en'])
+
+
+def _language_option_labels():
+    labels = [_TEXT['language_auto']]
+    for code in _LANGUAGE_CODES[1:]:
+        labels.append('%s (%s)' % (_LANGUAGE_NATIVE_NAMES.get(code, code), code))
+    return labels
 
 
 _TEXT = _client_text()
@@ -678,7 +745,7 @@ def _drag_debug_log(message, force=False):
 
 MOD_ID = 'caphhh.realtimeDispersionAimTimeRemaining'
 MOD_NAME = _LOCALIZATION['en']['mod_name']
-MOD_VERSION = '2.0.0'
+MOD_VERSION = '2.0.1'
 CONFIG_FOLDER_NAME = 'RealtimeDispersion&AimTimeRemaining'
 CONFIG_RELATIVE_PATH = os.path.join('mods', 'configs', CONFIG_FOLDER_NAME, 'config.json')
 LEGACY_CONFIG_RELATIVE_PATHS = (
@@ -696,6 +763,7 @@ DEFAULT_DISPLAY_UPDATE_INTERVAL = 0.033
 
 DEFAULT_SETTINGS = {
     'enabled': True,
+    'language': 'auto',
     'disable_dragging': False,
     'show_dispersion': True,
     'show_aim_time': True,
@@ -767,6 +835,7 @@ def _build_float_range(start, stop, step):
 
 
 SETTING_OPTIONS = {
+    'language': _LANGUAGE_CODES,
     'hud_style': ('Minimal', 'Classic', 'Arc', 'Bracket', 'Ribbon'),
     'font_family': ('Sans', 'Condensed', 'Mono'),
     'font_weight': (400, 500, 600, 700),
@@ -799,21 +868,25 @@ SETTING_OPTIONS = {
     ),
 }
 
-try:
-    STRING_TYPES = (basestring,)
-except NameError:
-    STRING_TYPES = (str,)
-
-try:
-    INTEGER_TYPES = (int, long)
-except NameError:
-    INTEGER_TYPES = (int,)
-
-
 SETTINGS = copy.deepcopy(DEFAULT_SETTINGS)
 SETTINGS_TEMPLATE = None
 HOOKS_INSTALLED = False
 MOD_INITIALIZED = False
+
+
+def _apply_language_setting():
+    global _TEXT
+    _TEXT = _client_text(SETTINGS.get('language', 'auto'))
+    return _TEXT
+
+
+def _sanitize_language(value):
+    if isinstance(value, INTEGER_TYPES) and not isinstance(value, bool):
+        idx = int(value)
+        if 0 <= idx < len(_LANGUAGE_CODES):
+            return _LANGUAGE_CODES[idx]
+        return 'auto'
+    return _normalize_language_code(value)
 
 
 def log(message):
@@ -916,6 +989,7 @@ def sanitize_settings(raw_settings):
         data.pop('preview_scene', None)
 
     data['enabled'] = _to_bool(data.get('enabled'), DEFAULT_SETTINGS['enabled'])
+    data['language'] = _sanitize_language(data.get('language', DEFAULT_SETTINGS['language']))
     data['disable_dragging'] = _to_bool(data.get('disable_dragging'), DEFAULT_SETTINGS['disable_dragging'])
     data['show_dispersion'] = _to_bool(data.get('show_dispersion'), DEFAULT_SETTINGS['show_dispersion'])
     data['show_aim_time'] = _to_bool(data.get('show_aim_time'), DEFAULT_SETTINGS['show_aim_time'])
@@ -1061,6 +1135,7 @@ def load_config():
                 break
         if source_path is None:
             SETTINGS = sanitize_settings(DEFAULT_SETTINGS)
+            _apply_language_setting()
             save_config()
             return
 
@@ -1075,6 +1150,7 @@ def load_config():
     except Exception:
         LOG_CURRENT_EXCEPTION()
         SETTINGS = sanitize_settings(DEFAULT_SETTINGS)
+    _apply_language_setting()
 
 
 def save_config():
@@ -2378,7 +2454,7 @@ def _find_option_index(options, current_value):
 
 def make_option_dropdown(title, variable_name, current_value, tooltip=''):
     options = SETTING_OPTIONS.get(variable_name, [])
-    labels = [_make_option_label(value) for value in options]
+    labels = _language_option_labels() if variable_name == 'language' else [_make_option_label(value) for value in options]
     default_index = _find_option_index(options, current_value)
     return make_dropdown(title, variable_name, labels, default_index, tooltip=tooltip)
 
@@ -2561,11 +2637,12 @@ class _MenuPreview(object):
         if self.model is None or self.draft is None:
             return
         s = self.draft
+        preview_text = _client_text(s.get('language', 'auto'))
         data = _canvas_settings(s)
         data.update(x=0, y=0, demo=s['preview_demo'],
                     dispersionDigits=s['decimal_dispersion'], timeDigits=s['decimal_aim_time'],
                     showDispersion=s['show_dispersion'], showTime=s['show_aim_time'],
-                    meters=' m' if s['show_meters'] else '', secondsUnit=_TEXT['sec_suffix'] if s['show_seconds'] else '',
+                    meters=' m' if s['show_meters'] else '', secondsUnit=preview_text['sec_suffix'] if s['show_seconds'] else '',
                     referenceHeight=BigWorld.screenHeight(), status=self.message)
         self.model.show(data)
 
@@ -2662,6 +2739,14 @@ def _appearance_panel(controls):
         by_key[key] = dict(type=kind, varName=key, text=_TEXT[key], inline=True,
                            options=[dict(label=_make_option_label(v)) for v in options],
                            value=_find_option_index(options, SETTINGS[key]))
+    by_key['language'] = dict(
+        type='Dropdown',
+        varName='language',
+        text=_TEXT['language'],
+        tooltip=_TEXT['language_tip'],
+        options=[dict(label=label) for label in _language_option_labels()],
+        value=_find_option_index(_LANGUAGE_CODES, SETTINGS['language']),
+    )
     by_key['text_color_hex']['presets'] = [color for _, _, color in _HUD_PRESETS]
     image, appearance = _MENU_PREVIEW.controls()
     appearance.extend(by_key[key] for key in ('hud_style', 'minimal_labels', 'font_size', 'text_color_hex'))
@@ -2670,8 +2755,9 @@ def _appearance_panel(controls):
     primary, secondary = [], []
     for section, keys in (
             ('general_tab', ('show_dispersion', 'show_aim_time', 'animations', 'disable_dragging',
-                             'decimal_dispersion', 'decimal_aim_time', 'show_seconds', 'show_meters',
-                             'display_update_interval', 'font_name', 'debug_aim_logging', 'debug_drag_logging')),
+                             'decimal_dispersion', 'decimal_aim_time', 'show_seconds', 'language',
+                             'show_meters', 'display_update_interval', 'font_name',
+                             'debug_aim_logging', 'debug_drag_logging')),
             ('type_tab', ('font_family', 'font_weight', 'text_alpha', 'label_size', 'split_time', 'time_size',
                           'time_weight', 'time_color', 'time_alpha')),
             ('color_tab', ('accent_color', 'state_colors', 'ready_color', 'moving_color',
@@ -2704,6 +2790,9 @@ def build_settings_template():
     controls = []
     for key in ('disable_dragging', 'show_dispersion', 'show_aim_time', 'minimal_labels', 'debug_aim_logging', 'debug_drag_logging'):
         controls.append(make_checkbox(_TEXT[key], key, SETTINGS[key]))
+    controls.append(make_option_dropdown(
+        _TEXT['language'], 'language', SETTINGS['language'], tooltip=_TEXT['language_tip'],
+    ))
     for key in ('hud_style', 'font_size', 'label_size', 'font_name', 'decimal_dispersion', 'decimal_aim_time', 'line_spacing', 'display_update_interval'):
         controls.append(make_option_dropdown(_TEXT[key], key, SETTINGS[key]))
     controls.append(make_mods_color_choice(
@@ -2756,10 +2845,13 @@ def normalize_settings_payload(raw_settings):
         if variable_name not in normalized:
             continue
         raw_value = normalized[variable_name]
+        if variable_name == 'language':
+            normalized['language'] = _sanitize_language(raw_value)
+            continue
         if variable_name == 'font_name':
             normalized['font_name'] = _resolve_font_name(normalized)
             continue
-        if isinstance(raw_value, INTEGER_TYPES):
+        if isinstance(raw_value, INTEGER_TYPES) and not isinstance(raw_value, bool):
             option_index = int(_clamp(raw_value, 0, len(options) - 1))
             normalized[variable_name] = options[option_index]
     if 'font_name' in normalized:
@@ -2786,18 +2878,36 @@ def normalize_settings_payload(raw_settings):
     return normalized
 
 
+def _reregister_settings_template():
+    global SETTINGS_TEMPLATE
+    if g_modsSettingsApi is None or not hasattr(g_modsSettingsApi, 'setModTemplate'):
+        return
+    try:
+        SETTINGS_TEMPLATE = build_settings_template()
+        if _MENU_PREVIEW is not None:
+            g_modsSettingsApi.setModTemplate(MOD_ID, SETTINGS_TEMPLATE, on_settings_changed, _MENU_PREVIEW.preset)
+        else:
+            g_modsSettingsApi.setModTemplate(MOD_ID, SETTINGS_TEMPLATE, on_settings_changed)
+    except Exception:
+        LOG_CURRENT_EXCEPTION()
+
+
 def on_settings_changed(linkage, new_settings):
     global SETTINGS
     if linkage != MOD_ID or not isinstance(new_settings, dict):
         return
 
+    prev_lang = SETTINGS.get('language', 'auto')
     patched_settings = copy.deepcopy(SETTINGS)
     changes = _without_position_settings(normalize_settings_payload(new_settings))
     patched_settings.update((key, value) for key, value in changes.items()
                             if key in DEFAULT_SETTINGS and key != 'sniper_profile')
     SETTINGS = sanitize_settings(patched_settings)
+    _apply_language_setting()
     save_config()
     apply_runtime_settings()
+    if SETTINGS['language'] != prev_lang:
+        _reregister_settings_template()
 
 
 def register_mod_settings():

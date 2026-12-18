@@ -308,6 +308,86 @@ class SettingsProviderTests(unittest.TestCase):
         self.assertEqual(module.SETTINGS['offset_x_sniper'], 0.25)
         self.assertNotIn(module.MOD_ID, self.mods_list.modifications)
 
+    def test_manual_language_switch_in_aslain_rebuilds_template_and_preserves_button_handler(self):
+        class OpenEvent(list):
+            def __iadd__(self, callback):
+                self.append(callback)
+                return self
+
+            def __isub__(self, callback):
+                self.remove(callback)
+                return self
+
+        class Menu(_SettingsMenu):
+            def __init__(self):
+                super().__init__()
+                self.registrations = []
+
+            def setModTemplate(self, linkage, template, callback, buttonHandler=None):
+                self.registrations.append((linkage, template, callback, buttonHandler))
+                self.button = buttonHandler
+                return super().setModTemplate(linkage, template, callback)
+
+            def registerLiveSettingsChange(self, linkage, callback, fullsettings):
+                self.live = callback
+
+            def unregisterLiveSettingsChange(self, linkage, callback):
+                if callback == self.live:
+                    self.live = None
+
+            def setControlValue(self, linkage, key, value):
+                self.draft[key] = value
+                self.live(linkage, self.draft)
+
+        previous_helpers = sys.modules.get('helpers')
+        if previous_helpers is None:
+            self.addCleanup(sys.modules.pop, 'helpers', None)
+        else:
+            self.addCleanup(sys.modules.__setitem__, 'helpers', previous_helpers)
+        sys.modules['helpers'] = types.SimpleNamespace(getLanguageCode=lambda: 'en')
+
+        native = Menu()
+        native.onWindowOpened = OpenEvent()
+        native.onWindowClosed = OpenEvent()
+        native.draft = {}
+        install_settings_menu(self, 'gui.aslainMenu', native)
+        module = self.load()
+
+        panel = native.panels[module.MOD_ID]
+        general_controls = {c['varName']: c for c in panel['column3'] + panel['column4']
+                            if c.get('tab') == module._TEXT['general_tab']}
+        self.assertIn('language', general_controls)
+        self.assertEqual(general_controls['language']['options'][0]['label'], 'Auto (Game Client)')
+        self.assertIn('简体中文 (zh_cn)', [o['label'] for o in general_controls['language']['options']])
+
+        pending = []
+        module.BigWorld = types.SimpleNamespace(callback=lambda delay, fn: pending.append(fn), screenHeight=lambda: 1080)
+        frames = []
+        module._preview_model = lambda: types.SimpleNamespace(show=frames.append)
+        native.onWindowOpened[0]()
+        pending.pop()()
+        ru_idx = module._LANGUAGE_CODES.index('ru')
+        native.setControlValue(module.MOD_ID, 'language', ru_idx)
+        self.assertEqual(frames[-1]['secondsUnit'], ' сек')
+
+        zh_idx = module._LANGUAGE_CODES.index('zh_cn')
+        native.callbacks[module.MOD_ID](module.MOD_ID, {'language': zh_idx})
+        self.assertEqual(module.SETTINGS['language'], 'zh_cn')
+        self.assertEqual(module._TEXT['mod_name'], '实时散布与剩余缩圈时间')
+        self.assertEqual(len(native.registrations), 2)
+        _linkage, updated_panel, _cb, button_handler = native.registrations[-1]
+        self.assertEqual(updated_panel['modDisplayName'], '实时散布与剩余缩圈时间')
+        self.assertIsNotNone(button_handler)
+
+        with open(module.CONFIG_RELATIVE_PATH) as config:
+            saved = json.load(config)
+        self.assertEqual(saved['language'], 'zh_cn')
+
+        module.fini()
+        module.init()
+        self.assertEqual(module.SETTINGS['language'], 'zh_cn')
+        self.assertEqual(module._TEXT['disable_dragging'], '锁定文字位置')
+
 
 class ModsListRegistrationTests(unittest.TestCase):
     def test_registration_passes_all_mandatory_parameters(self):

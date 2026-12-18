@@ -8,9 +8,20 @@
 
 ## 简介
 
-《坦克世界》客户端模组，在准星附近显示**实时火炮散布**与**剩余缩圈时间（秒）**。可通过 **Aslain Mod Menu** 或 **ModsSettingsAPI** 可选地提供游戏内设置；两者都不安装时 HUD 仍可独立工作。
+《坦克世界》客户端模组，在准星附近实时显示**当前火炮散布**与**剩余缩圈时间（秒）**。
+
+自 **2.0.0** 起，战斗 HUD 改用游戏原生 **Gameface（HTML + Canvas）** 渲染以取代传统 Flash：主模组无需外部加载器即可独立运行，同时保留对 **GUIFlash** 与 `GUI.Text` 的自动回退兼容。可选搭配 **Aslain Mod Menu** 获得游戏内设置与实时预览（亦兼容旧版 **ModsSettingsAPI**）。
 
 ![实时散布与剩余缩圈时间 2.0：薄荷绿色 Minimal 样式](assets/covers-2.0/04-minimal-mint.png)
+
+### 核心特性
+
+- **原生 HTML/Canvas HUD（Gameface）：** 主 `.wotmod` 内置适用于 WoT `2.4.2.2` 的原生 Gameface 视图，无需 OpenWG 加载器即可运行；异常时自动回退至 GUIFlash / `GUI.Text`，并与战斗界面显隐同步。
+- **5 种 HUD 样式与快捷预设：** 提供 `Minimal`、`Classic`、`Arc`、`Bracket`、`Ribbon` 五种主题，支持全样式通用的 `DISP` / `AIM` 标签（支持独立标签字号，小字号自动 4 倍超采样防光晕）。
+- **深度外观自定义：** 支持字体（`Sans`、`Condensed`、`Mono`）、字重、字号、描边、阴影、透明度、横纵排版、单位显示、时间文字独立样式、按状态配色（归零/倒计时）及可关闭的平滑过渡。
+- **街机 / 狙击双视角独立设置：** 战斗中按住 **Ctrl + 鼠标左键** 自由拖动（支持锁定位置与屏幕边界限制），并可为狙击模式保存独立外观。
+- **实时预览与预设分享：** 在 **Aslain Mod Menu** 中提供与战斗完全一致的 Canvas 实时预览、3 个个人预设槽位和 JSON 导入/导出；也支持通过浏览器打开 [preview/index.html](preview/index.html) 离线调试。
+- **10 种语言支持（自动/手动）：** 默认跟随客户端语言（简中、繁中、英、俄、乌、捷、法、波、德、西），也支持在设置菜单中手动切换界面语言。
 
 ---
 
@@ -18,11 +29,18 @@
 
 ### 安装
 
-将 **`release/caphhh.RealtimeDispersion&AimTimeRemaining-<版本>.wotmod`** 复制到游戏目录：
+将 **`release/caphhh.RealtimeDispersion&AimTimeRemaining-2.0.1.wotmod`** 复制到游戏目录：
 
 `WorldOfTanks/mods/<游戏版本号>/`
 
-仅本模组的 `.wotmod` 为必需文件。发布 ZIP 另含 3 个由第三方独立维护的可选 `.wotmod` 文件：**GUIFlash**、**OpenWG Gameface** 和 **Aslain Mod Menu**。它们均为可选、需单独安装的组件，并非本模组的必需部分：只安装需要的文件即可，或从各自官方页面获取最新版。如果已安装整合包，请在解压前检查已有依赖——每个依赖只保留一份，已有较新版本时请保留新版，并移除同名旧版文件（例如旧版 `aslain.modmenu_*.wotmod`）。
+安装前请先移除本模组的旧版本文件。仅主 `.wotmod` 为必需文件——原生 Gameface HUD 无需 OpenWG Gameface 或 GUIFlash 即可独立运行。
+
+发布 ZIP 中另附 3 个由第三方独立维护的可选 `.wotmod` 文件：
+- **`aslain.modmenu_2.1.22.wotmod`** — 可选，提供游戏内设置面板与实时预览。
+- **`net.openwg.gameface_1.2.2.wotmod`** — 可选，Aslain Mod Menu 所需的界面加载器（战斗 HUD 本身不需要）。
+- **`gambiter.guiflash_0.6.7.wotmod`** — 可选，当原生 Gameface 视图不可用时的回退文本渲染器。
+
+按需安装即可，或从各自官方页面获取最新版。如果已使用整合包，请在复制前检查已有依赖——每个依赖只保留一份，优先保留较新版本，并删除同名旧版文件（例如旧版 `aslain.modmenu_*.wotmod`）。
 
 ### 从源码构建
 
@@ -38,68 +56,90 @@ python build.py --distribute
 
 ## 配置说明
 
-Aslain 菜单中的五个外观预设按钮可同时更改样式、字号和文字颜色，并保留标签开关状态。Bracket 使用 26 号浅青色文字，不显示进度条。Ribbon 使用 24 号奶油白文字。五种样式的 DISP 和 AIM 标签都不加阴影和描边，数字仍按设置显示。
-
-主 `.wotmod` 已内置适用于 WoT 2.4.2.2 的原生 Gameface HUD。安装前请移除本模组旧版本。战斗 HUD 无需单独安装 OpenWG 加载器。首帧加载期间或视图失败时，优先使用已安装的 GUIFlash，否则使用 `GUI.Text`，两者仅显示数字。客户端日志出现 `Renderer backend=Gameface` 表示新视图已完成首帧绘制。
-
-下载源码后，用浏览器打开 [preview/index.html](preview/index.html) 可离线预览同一套 Canvas 绘制效果。预览使用示例数据，不修改游戏设置。指示条按 `1 / (1 + 剩余秒数)` 填充，秒数归零时填满，不代表已用时间百分比。
-
-配置文件路径：**`mods/configs/RealtimeDispersion&AimTimeRemaining/config.json`**
-
-HUD 默认位于屏幕正中。战斗中按住 **Ctrl**，用鼠标左键拖动文字即可调整并保存位置。勾选 **锁定文字位置** 可同时锁定街机和狙击模式下各自的位置。
-
-设置项、提示文字、模组列表描述和秒数单位跟随游戏语言，中文环境下秒数单位保持 `s`。支持简体中文、繁体中文、英语、俄语、乌克兰语、捷克语、法语、波兰语、德语和西班牙语，其他语言回退到英语。
-
-如需在游戏内调整设置，请单独安装 [Aslain Mod Menu](https://github.com/Aslain/modmenu/releases) 与 OpenWG Gameface（均为可选组件；Aslain Mod Menu 是独立的第三方模组，不属于本模组），在车库打开 **Mod Menu**，选择 **Realtime Dispersion & Aim Time Remaining** 即可。发布 ZIP 不含旧版 **ModsSettingsAPI** 和 **Mods List**；如果你仅安装主 `.wotmod` 并配合整合包原有的旧菜单使用，模组仍会自动兼容回退。没有可用菜单时，可在退出游戏后编辑 `config.json`。
-
-### 预览与预设
+### HUD 渲染与五种样式
 
 ![五种 HUD 样式对比：上排为 Minimal、Classic、Bracket，下排为 Arc、Ribbon](assets/covers-2.0/hud-styles.png)
 
-在 Aslain Mod Menu 2.1.22 中选择本模组，左侧可在深灰背景上预览主题、字号和颜色。关闭循环演示后可比较静态效果。右侧的文字、配色和布局设置会同步预览。状态配色开启时，归零与倒计时颜色优先于单独文字配色。关闭平滑过渡不会降低数字刷新频率。
+主 `.wotmod` 已内置适用于 WoT `2.4.2.2` 的原生 **Gameface（HTML + 2D Canvas）** 战斗 HUD，无需单独安装 OpenWG 加载器。首帧加载期间或视图异常时，会优先自动回退至已安装的 **GUIFlash**，否则回退至 **`GUI.Text`**（两种旧版渲染器仅显示纯数字）。客户端日志 `python.log` 中出现 `Renderer backend=Gameface` 即表示新视图已完成首帧绘制。隐藏战斗界面时 HUD 也会同步隐藏。
 
-在「预设与视角」页：
+内置五种主题及对应快捷预设：
 
-- 选中 1–3 号槽位，保存当前草稿或读取已保存外观。文件为配置目录下的 `profile-1.json` 至 `profile-3.json`。
-- 导出会覆盖同目录的 `appearance.json`。分享这个文件，接收方将它放入自己的配置目录后点导入。只交换外观，不包含位置、锁定、调试和刷新频率。
-- 设置独立狙击外观：先调好狙击外观，点「设为狙击」，再调街机外观并应用。点「读取」可把已保存的狙击外观放入编辑区；点「跟随街机」取消独立外观。两种视角的拖动位置始终独立。
-- 「重置位置」将两种视角同时移回中心。**保存槽位、导出、设置或解除狙击外观、重置位置立即生效**。读取、导入、快捷预设和常规调色只更新草稿，点应用后保存，取消则放弃。
+| 样式 | 快捷预设参数 | 排版与视觉特点 |
+|------|--------------|----------------|
+| **Minimal** *(默认)* | `24 px`，`#EBF8FF`（冰白） | 默认纵向堆叠；左侧带向上填充的竖向缩圈进度条。 |
+| **Classic** | `30 px`，`#FFDA88`（暖黄） | 默认纵向堆叠；简洁纯数字显示，无进度条。 |
+| **Arc** | `26 px`，`#90F4DE`（薄荷绿） | `Auto` 下横向并排；数字上方带弧形进度条。 |
+| **Bracket** | `26 px`，`#C5F5FF`（浅青） | 默认纵向堆叠；两侧带括号框线，无进度条。 |
+| **Ribbon** | `24 px`，`#FFE6BB`（奶油白） | `Auto` 下横向并排；深色半透明斜角饰带背景与底部进度条。 |
 
-### 配置键
+- 点击 Aslain 菜单中的快捷预设按钮会同时更改样式、字号和文字颜色，并保留 `DISP` / `AIM` 标签开关状态。
+- 五种样式的描边和阴影仅作用于数字，`DISP` / `AIM` 标签保持纯净无描边/无阴影（小于 `20 px` 时自动 4 倍超采样以保持清晰）。
+- 进度指示条按 `1 / (1 + 剩余秒数)` 填充，秒数归零时填满，用作缩圈收敛的视觉提示，而非已用时间百分比。
 
-| 键 | 类型 | 说明 |
-|----|------|------|
-| `enabled` | bool | 通过设置面板内置总开关显示或隐藏 HUD。 |
-| `disable_dragging` | bool | 锁定 HUD 位置，文字仍正常显示。默认为 `false`。 |
-| `hud_style` | string | `Minimal`（默认）、`Classic`、`Arc`、`Bracket`、`Ribbon`。 |
-| `minimal_labels` / `label_size` | bool / int | 五种样式共用「显示 DISP / AIM 标签」开关（默认 `true`）并独立设置标签字号（8–36 px，默认 `14`）。关闭后保留数值。 |
-| `hud_layout` / `reverse_order` / `label_gap` | string / bool / number | `Auto`、`Vertical`、`Horizontal`；时间优先；标签间距（0–32 像素）。 |
-| `font_family` / `font_weight` | string / int | `Sans`、`Condensed`、`Mono`；400、500、600 或 700。 |
-| `split_time` | bool | 为时间文字独立使用 `time_size`、`time_color`、`time_weight`、`time_alpha`。 |
-| `show_meters` / `show_seconds` | bool | 分别显示米、秒的单位。 |
-| `outline_color` / `outline_width` / `outline_alpha` | string / number / number | 六位 RGB、描边宽度（0–8）、不透明度（0–1）。 |
-| `animations` / `state_colors` | bool | 平滑过渡、按状态配色。`ready_color`、`moving_color`、`accent_color` 分别控制归零、倒计时和常规指示条颜色。 |
-| `preview_demo` | bool | 在菜单中循环演示示例数值。 |
-| `sniper_profile` / `slot` | object 或 null / int | 狙击外观快照或跟随街机；个人预设槽位（1–3）。 |
-| `line_spacing` | float | 上下排列时的行间距，以屏幕高度的比例表示。 |
-| `text_color_hex` | string | 六位 RGB 十六进制颜色，优先于 `color` 的 RGB 通道。 |
-| `text_alpha` | float | HUD 不透明度，范围 0–1。 |
-| `text_shadow` / `text_shadow_alpha` | bool / float | 阴影开关和不透明度，范围 0–1。 |
-| `show_dispersion` | bool | 是否显示「当前散布/精度」一行。 |
-| `show_aim_time` | bool | 是否显示「剩余缩圈时间」一行。 |
-| `debug_aim_logging` | bool | 为 `true` 时在 **`python.log`** 中输出限频的 **`[AIM_DEBUG]`** 日志，用于版本更新后排查；默认关闭。 |
-| `font_size` | float | 字号（与游戏内字体档位对应）。 |
-| `font_name` | string | 仅 `GUI.Text` 回退使用，可选 `default_small.font`、`default_medium.font`、`default_large.font`。 |
-| `decimal_dispersion` | int | 散布数值小数位数（0–6）。 |
-| `decimal_aim_time` | int | 缩圈时间小数位数（0–4）。 |
-| `color` | `[R,G,B,A]` | 文字颜色，RGBA 各 0–255。 |
+### 位置拖动与多语言
+
+- HUD 默认位于屏幕正中。战斗中按住 **Ctrl** 并用**鼠标左键**拖动文字即可保存新位置；**街机**与**狙击**视角的位置各自独立保存，且拖动或更换分辨率时会自动限制在屏幕范围内。
+- 勾选 **锁定文字位置**（`disable_dragging`）可同时锁定街机与狙击模式下的位置，且不影响数值刷新。
+- 设置项、提示文字、模组列表描述与秒数单位默认跟随客户端语言（`auto`），也可以在 Aslain Mod Menu 的「通用」页（或 ModsSettingsAPI / `config.json` 的 `language` 字段）手动切换为 10 种内置语言之一（简体中文、繁体中文、英语、俄语、乌克兰语、捷克语、法语、波兰语、德语、西班牙语），切换后重新打开设置即可生效。中文环境下秒数单位固定为 `s`，保持与数字对齐。
+
+### 游戏内设置、实时预览与预设
+
+如需在游戏内调整设置，请单独安装 **[Aslain Mod Menu](https://github.com/Aslain/modmenu/releases)**（`2.1.22`）与 **OpenWG Gameface**（均为可选第三方组件），在车库打开 **Mod Menu** 并选择 **Realtime Dispersion & Aim Time Remaining**。
+
+- **实时预览：** 左侧在深灰背景上实时渲染与战斗一致的 Canvas 效果；关闭 **循环演示**（`preview_demo`）可进行静态对比。文字、配色、描边与布局改动实时生效；开启状态配色后，归零与倒计时颜色优先于常规文字颜色；关闭平滑过渡不会降低数字刷新频率。
+- **分页设置：** 面板分为 **通用**、**文字**、**配色**、**布局**、**预设与视角** 五个标签页。
+- **预设与视角：**
+  - **个人预设槽（1–3）：** 将当前草稿保存至槽位或读取已保存外观（配置目录下的 `profile-1.json`–`profile-3.json`）。
+  - **分享 JSON：** 点击 **导出** 会写入配置目录下的 `appearance.json`；将他人分享的该文件放入配置目录后点击 **导入** 即可加载。仅交换外观，不包含位置、锁定状态、调试日志和刷新频率。
+  - **独立狙击外观：** 先调好狙击外观并点击 **设为狙击**，再调整街机外观并点击 **应用**；点击 **读取** 可将狙击快照载入编辑区；点击 **跟随街机** 取消独立狙击外观。两种视角的拖动位置始终独立。
+  - **重置位置：** **立即重置两个视角的位置** 会将街机与狙击偏移同时重置回屏幕中心 `(0, 0)`。
+  - **保存槽位、导出、设为狙击、跟随街机和重置位置会立即生效**；读取、导入、快捷预设和常规编辑仅更新草稿，点击 **应用** 保存或 **取消** 放弃。
+
+发布 ZIP 不含旧版 **ModsSettingsAPI** 和 **Mods List**；若仅安装主 `.wotmod` 并配合已有整合包的旧菜单使用，模组仍会自动回退兼容。未安装任何设置菜单时，可在退出游戏后直接编辑 `config.json`。
+
+下载源码后，也可用浏览器打开 [preview/index.html](preview/index.html) 离线体验同一套 Canvas 绘制效果（仅使用示例数据，不会改动游戏配置）。
+
+### 配置文件与配置键
+
+配置文件路径：**`mods/configs/RealtimeDispersion&AimTimeRemaining/config.json`**
+
+| 键 | 类型 | 默认值 | 说明 |
+|----|------|--------|------|
+| `enabled` | bool | `true` | 通过设置面板内置总开关显示或隐藏 HUD。 |
+| `language` | string | `"auto"` | 界面语言：`"auto"`（跟随客户端）或 `"en"`、`"zh_cn"`、`"zh_tw"`、`"ru"`、`"uk"`、`"de"`、`"pl"`、`"fr"`、`"cs"`、`"es"`。 |
+| `disable_dragging` | bool | `false` | 锁定街机与狙击模式下的 HUD 位置，文字仍正常显示。 |
+| `hud_style` | string | `"Minimal"` | HUD 主题：`Minimal`、`Classic`、`Arc`、`Bracket`、`Ribbon`。 |
+| `minimal_labels` / `label_size` | bool / int | `true` / `14` | 五种样式共用 `DISP` / `AIM` 标签开关，并独立设置标签字号（`8–36` px）。 |
+| `hud_layout` / `reverse_order` / `label_gap` | string / bool / number | `"Auto"` / `false` / `6` | `Auto`（`Arc`/`Ribbon` 横排、其余竖排）、`Vertical` 或 `Horizontal`；时间在前；数值与标签间距（`0–32` 像素）。 |
+| `line_spacing` | float | `0.02` | 上下排列时的行间距，以屏幕高度比例表示（`0–0.2`）。 |
+| `font_family` / `font_weight` / `font_size` | string / int / float | `"Sans"` / `600` / `24` | 字体 `Sans`、`Condensed` 或 `Mono`；字重 `400`/`500`/`600`/`700`；字号 `8–48` px。 |
+| `split_time` | bool | `false` | 开启后为缩圈时间独立使用 `time_size`（`8–48`）、`time_weight`（`400–700`）、`time_color` 与 `time_alpha`（`0–1`）。 |
+| `show_dispersion` / `show_aim_time` | bool | `true` / `true` | 分别控制是否显示当前散布与剩余缩圈时间。 |
+| `decimal_dispersion` / `decimal_aim_time` | int | `3` / `2` | 散布小数位数（`0–6`）与缩圈时间小数位数（`0–4`）。 |
+| `show_meters` / `show_seconds` | bool | `false` / `true` | 分别显示散布单位 `m` 与本地化秒数单位。 |
+| `text_color_hex` / `text_alpha` / `color` | string / float / `[R,G,B,A]` | `"EBF8FF"` / `1.0` / `[235,248,255,255]` | 六位 RGB 十六进制颜色（优先于 `color` 的 RGB 通道）与不透明度（`0–1`）。 |
+| `outline_color` / `outline_width` / `outline_alpha` | string / number / number | `"10181C"` / `3` / `1` | 文字描边颜色（六位 RGB）、粗细（`0–8`）与不透明度（`0–1`）。 |
+| `text_shadow` / `text_shadow_alpha` | bool / float | `false` / `0.45` | 阴影开关与阴影不透明度（`0–1`）。 |
+| `animations` / `state_colors` | bool | `true` / `false` | 平滑过渡与按状态配色；`ready_color`（`"A1FFCF"`）、`moving_color`（`"FFDA88"`）、`accent_color`（`"A1FFCF"`）控制归零、倒计时和常规指示条颜色。 |
+| `preview_demo` | bool | `true` | 在 Aslain 菜单预览区循环演示示例数值。 |
+| `slot` / `sniper_profile` | int / object 或 null | `1` / `null` | 当前选中的个人预设槽位（`1–3`）；狙击外观快照（`null` 表示跟随街机）。 |
+| `offset_x_arcade` / `offset_y_arcade` / `offset_x_sniper` / `offset_y_sniper` | float | `0.0` | 由 Ctrl+拖动保存的相对屏幕中心偏移（`-0.5` 到 `0.5`；`offset_x`/`offset_y` 为街机镜像）。 |
+| `display_update_interval` | float | `0.033` | HUD 刷新间隔秒数（`0` 表示每帧刷新）。 |
+| `font_name` | string | `"default_medium.font"` | 仅 `GUI.Text` 回退使用，可选 `default_small.font`、`default_medium.font`、`default_large.font`。 |
+| `debug_aim_logging` / `debug_drag_logging` | bool | `false` / `false` | 向 `python.log` 输出限频的 `[AIM_DEBUG]` / `[DRAG_DEBUG]` 诊断日志。 |
 
 ## 更新记录
 
+### 2.0.1
+
+- **支持在设置菜单中手动切换界面语言：** 在 Aslain Mod Menu「通用」页与 ModsSettingsAPI 中新增「界面语言」（`language`，默认 `"auto"`）下拉框，可在 10 种内置语言间手动切换而无需更改游戏客户端语言；修改后自动重建设置模板并同步更新实时预览的秒数单位。
+
 ### 2.0.0
 
-- 五种 Gameface HUD 主题，支持分视角外观、独立文字设置、描边、横纵排版、状态配色和可关闭的平滑过渡。拖动或更换分辨率时限制 HUD 显示范围。
-- Aslain 菜单和离线预览共用战斗画布，支持循环演示。新增个人预设槽位、JSON 分享和重置位置。主模组仍可独立安装。
+- **使用原生 Gameface（HTML + Canvas）替代 Flash：** 战斗 HUD 全面重构为内置在主 `.wotmod` 中的原生 HTML/Canvas 视图（战斗中无需 OpenWG 加载器），自动兼容回退至 GUIFlash 或 `GUI.Text`，并与战斗界面显隐同步。
+- **新增 5 种 HUD 样式与快捷预设：** 提供 `Minimal`、`Classic`、`Arc`、`Bracket`、`Ribbon` 五套主题，支持全样式 `DISP` / `AIM` 标签（独立 `label_size`，小字号 4 倍超采样防光晕），拖动或改变分辨率时自动限制在屏幕内。
+- **全面增强外观自定义：** 新增字体/字重、描边、横纵/自动排版、时间文字独立样式、状态配色、单位开关、可选平滑过渡及独立狙击视角外观。
+- **Aslain 菜单实时预览与预设管理：** 在 Aslain Mod Menu 中提供分页设置、与离线编辑器（`preview/index.html`）共用的 Canvas 实时预览、3 个个人预设槽位、`appearance.json` 导入导出及一键重置位置。
 
 <details>
 <summary>查看历史版本更新记录</summary>

@@ -23,7 +23,7 @@
         "id": "caphhh.realtimeDispersionAimTimeRemaining",
         "name": "Realtime Dispersion & Aim Time Remaining",
         "description": "Shows realtime dispersion and aim time remaining near the crosshair.",
-        "version": "2.0.0",
+        "version": "2.0.1",
         "package_name": "caphhh.RealtimeDispersion&AimTimeRemaining.wotmod",
         "archive_name": "RealtimeDispersion&AimTimeRemaining.zip"
     }

@@ -267,6 +267,25 @@ class LocalizationTests(unittest.TestCase):
         module.RENDERER.update(0.1, 1.25)
         self.assertIn('1.25 сек</font>', labels['caphhhAimTimeLabel']['text'])
 
+    def test_manual_language_overrides_client_language_and_sanitizes_invalid(self):
+        module = self.load_for_language('zh_CN')
+        self.assertEqual(module.SETTINGS['language'], 'auto')
+        self.assertEqual(module._TEXT['disable_dragging'], '锁定文字位置')
+
+        module.on_settings_changed(module.MOD_ID, {'language': 'en'})
+        self.assertEqual(module.SETTINGS['language'], 'en')
+        self.assertEqual(module._TEXT['disable_dragging'], 'Disable mouse dragging')
+
+        module.on_settings_changed(module.MOD_ID, {'language': 'ru'})
+        self.assertEqual(module._TEXT['sec_suffix'], ' сек')
+
+        self.assertEqual(module.sanitize_settings({'language': 'zh-TW'})['language'], 'zh_tw')
+        self.assertEqual(module.sanitize_settings({'language': 'invalid'})['language'], 'auto')
+        self.assertEqual(module.sanitize_settings({'language': 999})['language'], 'auto')
+
+        module.on_settings_changed(module.MOD_ID, {'language': 'auto'})
+        self.assertEqual(module._TEXT['disable_dragging'], '锁定文字位置')
+
 
 class GamefaceTests(unittest.TestCase):
     def setUp(self):
