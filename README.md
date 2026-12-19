@@ -17,7 +17,7 @@ Starting with **v2.0.0**, the battle HUD renders natively with WoT’s **Gamefac
 - **Native HTML/Canvas HUD (Gameface):** Crisp rendering for WoT `2.4.2.2` built directly into the main `.wotmod`, with automatic fallback to GUIFlash / `GUI.Text` and battle UI visibility sync.
 - **5 HUD Styles & Quick Presets:** `Minimal`, `Classic`, `Arc`, `Bracket`, and `Ribbon`, with optional `DISP` / `AIM` labels (independent label size, supersampled for clarity).
 - **Rich Appearance Customization:** Typeface (`Sans`, `Condensed`, `Mono`), weight, size, outline, shadow, opacity, horizontal/vertical layout, unit toggles, separate aim-time styling, state colors (counting down vs. fully aimed), and optional smooth transitions.
-- **Independent Arcade & Sniper Setups:** Drag freely in battle with **Ctrl + Left Click** (position-lockable and clamped on screen), plus separate visual appearance for Sniper mode.
+- **Independent Arcade, Sniper & Artillery Positions:** Drag freely in battle with **Ctrl + Left Click** (position-lockable and clamped on screen), plus separate visual appearance for Sniper mode.
 - **Live In-Game Preview & Profiles:** Configure in **Aslain Mod Menu** with a real-time Canvas preview, 3 personal profile slots, and shareable JSON import/export—or test offline via [preview/index.html](preview/index.html).
 - **10 Languages:** Automatically matches the client language (EN, ZH-CN, ZH-TW, RU, UK, CS, FR, PL, DE, ES), or manually override the UI language directly in the mod settings menu.
 
@@ -27,9 +27,9 @@ Starting with **v2.0.0**, the battle HUD renders natively with WoT’s **Gamefac
 
 ### Install
 
-Copy **`release/caphhh.RealtimeDispersion&AimTimeRemaining-2.0.1.wotmod`** into your game folder:
+Copy **`release/caphhh.RealtimeDispersion&AimTimeRemaining-2.0.2.wotmod`** into your game folder:
 
-`WorldOfTanks/mods/<game_version>/`
+`WorldOfTanks/mods/2.4.2.2/`
 
 Remove any older copy of this mod before installing. Only this mod’s `.wotmod` is required—the native Gameface HUD runs standalone without OpenWG Gameface or GUIFlash.
 
@@ -76,8 +76,9 @@ Five themes and matching quick presets are built in:
 
 ### Positioning & Language
 
-- The HUD starts at the center of the screen. In battle, hold **Ctrl** and drag the text with the **left mouse button** to save a new position. **Arcade** and **Sniper** modes store independent positions, and the HUD stays clamped within screen bounds when dragged or resized.
-- Turn on **Disable mouse dragging** (`disable_dragging`) to lock both Arcade and Sniper positions without hiding the HUD.
+- The HUD starts at the center of the screen. In battle, hold **Ctrl** and drag the text with the **left mouse button** to save separate **Arcade**, **Sniper** and **Artillery** positions. The HUD stays within screen bounds when dragged or resized.
+- The overhead and trajectory views share the Artillery position. Direct fire uses Arcade. On upgrade, Artillery copies the Arcade position once; subsequent moves are independent. Artillery uses the Arcade appearance.
+- Turn on **Disable mouse dragging** (`disable_dragging`) to lock all three positions without hiding the HUD.
 - Settings, tooltips, the mod list description, and the seconds suffix follow the client language by default (`auto`), or you can manually pick any of the 10 supported languages (**Language** dropdown under **General** in Aslain Mod Menu / ModsSettingsAPI, or `"language"` in `config.json`): English, Simplified Chinese, Traditional Chinese, Russian, Ukrainian, Czech, French, Polish, German, and Spanish. Reopen the settings menu after switching. Chinese clients use `s` for seconds to keep digits aligned.
 
 ### In-Game Settings, Live Preview & Profiles
@@ -90,7 +91,7 @@ To adjust settings in-game, install **[Aslain Mod Menu](https://github.com/Aslai
   - **Personal slots (1–3):** Store the current draft or recall a saved look (`profile-1.json`–`profile-3.json` in the config folder).
   - **Share JSON:** **Export** writes `appearance.json` in the config folder; place a shared file there and click **Import** to load it. Only appearance is shared—positions, drag lock, debug flags, and refresh interval are excluded.
   - **Independent Sniper look:** Tune your sniper look first and click **Capture**, then adjust your arcade look and **Apply**. **Recall** loads the saved sniper snapshot into the editor; **Link** makes sniper follow arcade again. Positions always remain independent.
-  - **Reset positions:** **Center both views now** resets both Arcade and Sniper offsets to `(0, 0)`.
+  - **Reset positions:** **Center all views now** resets Arcade, Sniper and Artillery offsets to `(0, 0)`.
   - **Store, Export, Capture, Link, and Center act immediately.** Recall, Import, quick presets, and normal edits stay in the draft until you click **Apply** or **Cancel**.
 
 Legacy **ModsSettingsAPI** and **Mods List** are not bundled in the release ZIP, but the mod still falls back to them automatically when installed alongside an existing mod pack. Without any menu, edit `config.json` while the game is closed.
@@ -105,7 +106,7 @@ File path: **`mods/configs/RealtimeDispersion&AimTimeRemaining/config.json`**
 |-----|------|---------|-------------|
 | `enabled` | bool | `true` | Built-in switch to show or hide the HUD. |
 | `language` | string | `"auto"` | UI language: `"auto"` (follow client) or `"en"`, `"zh_cn"`, `"zh_tw"`, `"ru"`, `"uk"`, `"de"`, `"pl"`, `"fr"`, `"cs"`, `"es"`. |
-| `disable_dragging` | bool | `false` | Lock both Arcade and Sniper HUD positions without hiding the HUD. |
+| `disable_dragging` | bool | `false` | Lock all HUD positions without hiding the HUD. |
 | `hud_style` | string | `"Minimal"` | Theme: `Minimal`, `Classic`, `Arc`, `Bracket`, or `Ribbon`. |
 | `minimal_labels` / `label_size` | bool / int | `true` / `14` | Show `DISP` / `AIM` labels across all five styles and set their size (`8–36` px). |
 | `hud_layout` / `reverse_order` / `label_gap` | string / bool / number | `"Auto"` / `false` / `6` | `Auto` (`Arc`/`Ribbon` horizontal, others vertical), `Vertical`, or `Horizontal`; show aim time first; gap between value and label (`0–32` px). |
@@ -122,11 +123,17 @@ File path: **`mods/configs/RealtimeDispersion&AimTimeRemaining/config.json`**
 | `preview_demo` | bool | `true` | Loop sample dispersion and countdown values in the Aslain menu preview. |
 | `slot` / `sniper_profile` | int / object or null | `1` / `null` | Selected personal profile slot (`1–3`); saved Sniper appearance snapshot (`null` follows Arcade). |
 | `offset_x_arcade` / `offset_y_arcade` / `offset_x_sniper` / `offset_y_sniper` | float | `0.0` | Saved screen-center offsets (`-0.5` to `0.5`) updated by Ctrl+dragging (`offset_x`/`offset_y` mirror Arcade). |
+| `offset_x_arty` / `offset_y_arty` | float | `0.0` | Screen-center offsets (`-0.5` to `0.5`) shared by the overhead and trajectory views of SPGs. |
 | `display_update_interval` | float | `0.033` | Minimum seconds between HUD updates (`0` = every frame). |
 | `font_name` | string | `"default_medium.font"` | `GUI.Text` fallback only: `default_small.font`, `default_medium.font`, `default_large.font`. |
 | `debug_aim_logging` / `debug_drag_logging` | bool | `false` / `false` | Write throttled `[AIM_DEBUG]` / `[DRAG_DEBUG]` diagnostics to `python.log`. |
 
 ## Changelog
+
+### 2.0.2
+
+- **Fixed dual- and twin-gun aiming:** Zooming in on vehicles such as the Serpente now uses the Sniper HUD position and appearance. Dragging while zoomed in no longer moves the Arcade HUD.
+- **Independent Artillery position:** Overhead and trajectory views share a separate position, initially copied from Arcade on upgrade. The position lock and reset now cover all three positions.
 
 ### 2.0.1
 

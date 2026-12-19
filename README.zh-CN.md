@@ -19,7 +19,7 @@
 - **原生 HTML/Canvas HUD（Gameface）：** 主 `.wotmod` 内置适用于 WoT `2.4.2.2` 的原生 Gameface 视图，无需 OpenWG 加载器即可运行；异常时自动回退至 GUIFlash / `GUI.Text`，并与战斗界面显隐同步。
 - **5 种 HUD 样式与快捷预设：** 提供 `Minimal`、`Classic`、`Arc`、`Bracket`、`Ribbon` 五种主题，支持全样式通用的 `DISP` / `AIM` 标签（支持独立标签字号，小字号自动 4 倍超采样防光晕）。
 - **深度外观自定义：** 支持字体（`Sans`、`Condensed`、`Mono`）、字重、字号、描边、阴影、透明度、横纵排版、单位显示、时间文字独立样式、按状态配色（归零/倒计时）及可关闭的平滑过渡。
-- **街机 / 狙击双视角独立设置：** 战斗中按住 **Ctrl + 鼠标左键** 自由拖动（支持锁定位置与屏幕边界限制），并可为狙击模式保存独立外观。
+- **街机 / 狙击 / 火炮独立位置：** 战斗中按住 **Ctrl + 鼠标左键** 自由拖动（支持锁定位置与屏幕边界限制），并可为狙击模式保存独立外观。
 - **实时预览与预设分享：** 在 **Aslain Mod Menu** 中提供与战斗完全一致的 Canvas 实时预览、3 个个人预设槽位和 JSON 导入/导出；也支持通过浏览器打开 [preview/index.html](preview/index.html) 离线调试。
 - **10 种语言支持（自动/手动）：** 默认跟随客户端语言（简中、繁中、英、俄、乌、捷、法、波、德、西），也支持在设置菜单中手动切换界面语言。
 
@@ -29,9 +29,9 @@
 
 ### 安装
 
-将 **`release/caphhh.RealtimeDispersion&AimTimeRemaining-2.0.1.wotmod`** 复制到游戏目录：
+将 **`release/caphhh.RealtimeDispersion&AimTimeRemaining-2.0.2.wotmod`** 复制到游戏目录：
 
-`WorldOfTanks/mods/<游戏版本号>/`
+`WorldOfTanks/mods/2.4.2.2/`
 
 安装前请先移除本模组的旧版本文件。仅主 `.wotmod` 为必需文件——原生 Gameface HUD 无需 OpenWG Gameface 或 GUIFlash 即可独立运行。
 
@@ -78,8 +78,9 @@ python build.py --distribute
 
 ### 位置拖动与多语言
 
-- HUD 默认位于屏幕正中。战斗中按住 **Ctrl** 并用**鼠标左键**拖动文字即可保存新位置；**街机**与**狙击**视角的位置各自独立保存，且拖动或更换分辨率时会自动限制在屏幕范围内。
-- 勾选 **锁定文字位置**（`disable_dragging`）可同时锁定街机与狙击模式下的位置，且不影响数值刷新。
+- HUD 默认位于屏幕正中。战斗中按住 **Ctrl** 并用**鼠标左键**拖动文字，即可分别保存**街机、狙击、火炮**三套位置。拖动或更换分辨率时，HUD 会自动限制在屏幕范围内。
+- 自行火炮的俯视和弹道视角共用火炮位置，直射时使用街机位置。升级时，火炮位置从原街机位置复制一次，之后互不影响。火炮外观沿用街机设置。
+- 勾选 **锁定文字位置**（`disable_dragging`）可锁定全部三套位置，不影响数值刷新。
 - 设置项、提示文字、模组列表描述与秒数单位默认跟随客户端语言（`auto`），也可以在 Aslain Mod Menu 的「通用」页（或 ModsSettingsAPI / `config.json` 的 `language` 字段）手动切换为 10 种内置语言之一（简体中文、繁体中文、英语、俄语、乌克兰语、捷克语、法语、波兰语、德语、西班牙语），切换后重新打开设置即可生效。中文环境下秒数单位固定为 `s`，保持与数字对齐。
 
 ### 游戏内设置、实时预览与预设
@@ -91,8 +92,8 @@ python build.py --distribute
 - **预设与视角：**
   - **个人预设槽（1–3）：** 将当前草稿保存至槽位或读取已保存外观（配置目录下的 `profile-1.json`–`profile-3.json`）。
   - **分享 JSON：** 点击 **导出** 会写入配置目录下的 `appearance.json`；将他人分享的该文件放入配置目录后点击 **导入** 即可加载。仅交换外观，不包含位置、锁定状态、调试日志和刷新频率。
-  - **独立狙击外观：** 先调好狙击外观并点击 **设为狙击**，再调整街机外观并点击 **应用**；点击 **读取** 可将狙击快照载入编辑区；点击 **跟随街机** 取消独立狙击外观。两种视角的拖动位置始终独立。
-  - **重置位置：** **立即重置两个视角的位置** 会将街机与狙击偏移同时重置回屏幕中心 `(0, 0)`。
+  - **独立狙击外观：** 先调好狙击外观并点击 **设为狙击**，再调整街机外观并点击 **应用**；点击 **读取** 可将狙击快照载入编辑区；点击 **跟随街机** 取消独立狙击外观。这些操作不改变位置。
+  - **重置位置：** **立即重置所有视角的位置** 会将街机、狙击和火炮位置同时重置回屏幕中心 `(0, 0)`。
   - **保存槽位、导出、设为狙击、跟随街机和重置位置会立即生效**；读取、导入、快捷预设和常规编辑仅更新草稿，点击 **应用** 保存或 **取消** 放弃。
 
 发布 ZIP 不含旧版 **ModsSettingsAPI** 和 **Mods List**；若仅安装主 `.wotmod` 并配合已有整合包的旧菜单使用，模组仍会自动回退兼容。未安装任何设置菜单时，可在退出游戏后直接编辑 `config.json`。
@@ -107,7 +108,7 @@ python build.py --distribute
 |----|------|--------|------|
 | `enabled` | bool | `true` | 通过设置面板内置总开关显示或隐藏 HUD。 |
 | `language` | string | `"auto"` | 界面语言：`"auto"`（跟随客户端）或 `"en"`、`"zh_cn"`、`"zh_tw"`、`"ru"`、`"uk"`、`"de"`、`"pl"`、`"fr"`、`"cs"`、`"es"`。 |
-| `disable_dragging` | bool | `false` | 锁定街机与狙击模式下的 HUD 位置，文字仍正常显示。 |
+| `disable_dragging` | bool | `false` | 锁定所有视角的 HUD 位置，文字仍正常显示。 |
 | `hud_style` | string | `"Minimal"` | HUD 主题：`Minimal`、`Classic`、`Arc`、`Bracket`、`Ribbon`。 |
 | `minimal_labels` / `label_size` | bool / int | `true` / `14` | 五种样式共用 `DISP` / `AIM` 标签开关，并独立设置标签字号（`8–36` px）。 |
 | `hud_layout` / `reverse_order` / `label_gap` | string / bool / number | `"Auto"` / `false` / `6` | `Auto`（`Arc`/`Ribbon` 横排、其余竖排）、`Vertical` 或 `Horizontal`；时间在前；数值与标签间距（`0–32` 像素）。 |
@@ -124,11 +125,17 @@ python build.py --distribute
 | `preview_demo` | bool | `true` | 在 Aslain 菜单预览区循环演示示例数值。 |
 | `slot` / `sniper_profile` | int / object 或 null | `1` / `null` | 当前选中的个人预设槽位（`1–3`）；狙击外观快照（`null` 表示跟随街机）。 |
 | `offset_x_arcade` / `offset_y_arcade` / `offset_x_sniper` / `offset_y_sniper` | float | `0.0` | 由 Ctrl+拖动保存的相对屏幕中心偏移（`-0.5` 到 `0.5`；`offset_x`/`offset_y` 为街机镜像）。 |
+| `offset_x_arty` / `offset_y_arty` | float | `0.0` | 自行火炮俯视和弹道视角共用的屏幕中心偏移（`-0.5` 到 `0.5`）。 |
 | `display_update_interval` | float | `0.033` | HUD 刷新间隔秒数（`0` 表示每帧刷新）。 |
 | `font_name` | string | `"default_medium.font"` | 仅 `GUI.Text` 回退使用，可选 `default_small.font`、`default_medium.font`、`default_large.font`。 |
 | `debug_aim_logging` / `debug_drag_logging` | bool | `false` / `false` | 向 `python.log` 输出限频的 `[AIM_DEBUG]` / `[DRAG_DEBUG]` 诊断日志。 |
 
 ## 更新记录
+
+### 2.0.2
+
+- **修复双炮管车辆的视角识别：** 鞭蛇等双炮管车辆开镜后使用狙击位置与外观，拖动 HUD 不再改变街机位置。
+- **新增火炮独立位置：** 俯视和弹道视角共用一套独立位置，升级时从街机位置复制一次。锁定和重置现已覆盖全部三套位置。
 
 ### 2.0.1
 

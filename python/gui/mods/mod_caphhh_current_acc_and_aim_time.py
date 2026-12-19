@@ -427,7 +427,7 @@ _APPEARANCE_LABELS = {
     'hud_layout': 'Arrangement|排列方向|排列方向|Направление|Напрямок|Ausrichtung|Kierunek|Orientation|Orientace|Orientación',
     'reverse_order': 'Time first|时间在前|時間在前|Сначала время|Спочатку час|Zeit zuerst|Najpierw czas|Temps en premier|Nejdřív čas|Tiempo primero',
     'label_gap': 'Label gap (px)|标签间距 (px)|標籤間距 (px)|Отступ (px)|Відступ (px)|Abstand (px)|Odstęp (px)|Écart (px)|Mezera (px)|Espacio (px)',
-    'reset_position': 'Center both views now|立即重置两个视角的位置|立即重設兩種視角位置|Оба вида в центр|Обидва види в центр|Beide zentrieren|Wyśrodkuj oba|Recentrer les deux|Vycentrovat oba|Centrar ambas vistas',
+    'reset_position': 'Center all views now|立即重置所有视角的位置|立即重設所有視角位置|Все виды в центр|Усі види в центр|Alle zentrieren|Wyśrodkuj wszystkie|Tout recentrer|Vycentrovat vše|Centrar todas las vistas',
     'preview_demo': 'Loop sample|循环演示|循環展示|Демонстрация|Демонстрація|Demo|Animacja|Démo|Ukázka|Demostración',
     'slot': 'Personal slot|个人预设槽|個人預設欄|Слот|Слот|Speicherplatz|Miejsce|Emplacement|Pozice|Ranura',
     'save': 'Store|保存|儲存|Запись|Запис|Sichern|Zapisz|Stocker|Uložit|Guardar',
@@ -745,7 +745,7 @@ def _drag_debug_log(message, force=False):
 
 MOD_ID = 'caphhh.realtimeDispersionAimTimeRemaining'
 MOD_NAME = _LOCALIZATION['en']['mod_name']
-MOD_VERSION = '2.0.1'
+MOD_VERSION = '2.0.2'
 CONFIG_FOLDER_NAME = 'RealtimeDispersion&AimTimeRemaining'
 CONFIG_RELATIVE_PATH = os.path.join('mods', 'configs', CONFIG_FOLDER_NAME, 'config.json')
 LEGACY_CONFIG_RELATIVE_PATHS = (
@@ -805,6 +805,8 @@ DEFAULT_SETTINGS = {
     'offset_y_arcade': 0.0,
     'offset_x_sniper': 0.0,
     'offset_y_sniper': 0.0,
+    'offset_x_arty': 0.0,
+    'offset_y_arty': 0.0,
     'line_spacing': 0.02,
     'display_update_interval': DEFAULT_DISPLAY_UPDATE_INTERVAL,
     'color': [235, 248, 255, 255],
@@ -814,14 +816,12 @@ DEFAULT_SETTINGS = {
     'text_shadow': False,
     'text_shadow_alpha': 0.45,
 }
-POSITION_SETTING_KEYS = (
-    'offset_x',
-    'offset_y',
-    'offset_x_arcade',
-    'offset_y_arcade',
-    'offset_x_sniper',
-    'offset_y_sniper',
-)
+_ARCADE_OFFSETS = ('offset_x_arcade', 'offset_y_arcade')
+_SNIPER_OFFSETS = ('offset_x_sniper', 'offset_y_sniper')
+_ARTY_OFFSETS = ('offset_x_arty', 'offset_y_arty')
+_LEGACY_OFFSETS = ('offset_x', 'offset_y')
+POSITION_SETTING_KEYS = _LEGACY_OFFSETS + _ARCADE_OFFSETS + _SNIPER_OFFSETS + _ARTY_OFFSETS
+_OFFSET_AXES = tuple(zip(_LEGACY_OFFSETS, _ARCADE_OFFSETS, _SNIPER_OFFSETS, _ARTY_OFFSETS))
 
 
 def _build_float_range(start, stop, step):
@@ -1015,12 +1015,13 @@ def sanitize_settings(raw_settings):
         data['font_name'] = DEFAULT_SETTINGS['font_name']
     data['decimal_dispersion'] = _clamp(_to_int(data.get('decimal_dispersion'), DEFAULT_SETTINGS['decimal_dispersion']), 0, 6)
     data['decimal_aim_time'] = _clamp(_to_int(data.get('decimal_aim_time'), DEFAULT_SETTINGS['decimal_aim_time']), 0, 4)
-    data['offset_x'] = _clamp(_to_float(data.get('offset_x'), DEFAULT_SETTINGS['offset_x']), -0.5, 0.5)
-    data['offset_y'] = _clamp(_to_float(data.get('offset_y'), DEFAULT_SETTINGS['offset_y']), -0.5, 0.5)
-    data['offset_x_arcade'] = _clamp(_to_float(data.get('offset_x_arcade'), data['offset_x']), -0.5, 0.5)
-    data['offset_y_arcade'] = _clamp(_to_float(data.get('offset_y_arcade'), data['offset_y']), -0.5, 0.5)
-    data['offset_x_sniper'] = _clamp(_to_float(data.get('offset_x_sniper'), data['offset_x']), -0.5, 0.5)
-    data['offset_y_sniper'] = _clamp(_to_float(data.get('offset_y_sniper'), data['offset_y']), -0.5, 0.5)
+    for legacy, arcade, sniper, arty in _OFFSET_AXES:
+        fallback = _clamp(_to_float(data[legacy], 0.0), -0.5, 0.5)
+        data[arcade] = _clamp(_to_float(data[arcade], fallback), -0.5, 0.5) if arcade in raw_keys else fallback
+        data[legacy] = data[arcade]
+        data[sniper] = _clamp(_to_float(data[sniper], fallback), -0.5, 0.5)
+        # Before artillery had its own position, both SPG cameras used Arcade.
+        data[arty] = _clamp(_to_float(data[arty], data[arcade]), -0.5, 0.5) if arty in raw_keys else data[arcade]
     data['line_spacing'] = _clamp(_to_float(data.get('line_spacing'), DEFAULT_SETTINGS['line_spacing']), 0.0, 0.2)
     interval = _to_float(data.get('display_update_interval'), DEFAULT_SETTINGS['display_update_interval'])
     if interval <= 0.0:
@@ -1047,10 +1048,6 @@ def sanitize_settings(raw_settings):
             if rgb is not None:
                 data['color'][0], data['color'][1], data['color'][2] = rgb
     data['text_color_hex'] = _rgb_tuple_to_hex_upper(data['color'])
-
-    # Keep legacy keys in sync with current mode defaults for backward compatibility.
-    data['offset_x'] = data['offset_x_arcade']
-    data['offset_y'] = data['offset_y_arcade']
 
     return data
 
@@ -1081,15 +1078,21 @@ def _get_ctrl_mode_name():
         return ''
 
 
-def _is_sniper_mode():
-    mode_name = _get_ctrl_mode_name()
-    return 'sniper' in mode_name
-
-
 def _get_active_offset_keys():
-    if _is_sniper_mode():
-        return 'offset_x_sniper', 'offset_y_sniper'
-    return 'offset_x_arcade', 'offset_y_arcade'
+    mode_name = _get_ctrl_mode_name()
+    if mode_name in ('strategic', 'arty'):
+        return _ARTY_OFFSETS
+    # Dual- and twin-gun vehicles enter dedicated control modes when zooming in.
+    if 'sniper' in mode_name or mode_name in ('dualgun', 'twingun'):
+        return _SNIPER_OFFSETS
+    return _ARCADE_OFFSETS
+
+
+def _active_profile(keys=None):
+    sniper = SETTINGS['sniper_profile']
+    if sniper and (keys or _get_active_offset_keys()) == _SNIPER_OFFSETS:
+        return sniper
+    return SETTINGS
 
 
 def _get_active_offsets():
@@ -1571,7 +1574,7 @@ class CrosshairTextRenderer(object):
             self.hide()
             return
 
-        profile = SETTINGS['sniper_profile'] if SETTINGS['sniper_profile'] and _is_sniper_mode() else SETTINGS
+        profile = _active_profile()
         first, second = _hud_sample(profile, dispersion, aim_time_remaining)
         visible_texts = []
         if first:
@@ -1708,8 +1711,9 @@ class _GamefaceHud(object):
         if self.deadline is not None and _now_display_clock() >= self.deadline:
             self.owner.fallback('first frame timed out')
             return False
-        x_key, y_key = _get_active_offset_keys()
-        s = SETTINGS['sniper_profile'] if x_key == 'offset_x_sniper' and SETTINGS['sniper_profile'] else SETTINGS
+        keys = _get_active_offset_keys()
+        x_key, y_key = keys
+        s = _active_profile(keys)
         # Settings callbacks replace the dictionary. Only offsets mutate during a drag.
         layout = (BigWorld.screenWidth(), BigWorld.screenHeight(), self.scale.get(), SETTINGS[x_key], SETTINGS[y_key], id(s))
         sample = _hud_sample(s, dispersion, remaining)
@@ -1784,7 +1788,7 @@ class _BattleHud(CrosshairTextRenderer):
         return super(_BattleHud, self).is_point_over_hud(mx, my)
 
     def update(self, dispersion, aim_time_remaining):
-        profile = SETTINGS['sniper_profile'] if SETTINGS['sniper_profile'] and _is_sniper_mode() else SETTINGS
+        profile = _active_profile()
         if not self.visible or not SETTINGS['enabled'] or not (profile['show_dispersion'] or profile['show_aim_time']):
             if self.last_values is not None:
                 self.hide()
@@ -1959,7 +1963,9 @@ class _HudDragController(object):
         if not self._dragging:
             return
         self._dragging = False
-        _drag_debug_log('drag end save=%r offset=(%.4f, %.4f)' % (save, SETTINGS.get('offset_x', 0.0), SETTINGS.get('offset_y', 0.0)), force=True)
+        _drag_debug_log('drag end save=%r offset=(%.4f, %.4f)' % (
+            save, SETTINGS[self._drag_offset_x_key], SETTINGS[self._drag_offset_y_key]
+        ), force=True)
         if save:
             try:
                 save_config()

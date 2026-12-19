@@ -112,6 +112,20 @@ class PositionPersistenceTests(unittest.TestCase):
         self.assertEqual(module.DEFAULT_SETTINGS['offset_x_sniper'], 0.0)
         self.assertEqual(module.DEFAULT_SETTINGS['offset_y_sniper'], 0.0)
 
+    def test_arty_inherits_arcade_once_and_keeps_explicit_zero(self):
+        m, temp_dir = load_mod_module()
+        self.addCleanup(temp_dir.cleanup)
+        m.SETTINGS = m.sanitize_settings(dict(offset_x_arcade=0.2, offset_y_arcade=-0.1, offset_x_sniper=0.3))
+        m._set_active_offsets(-0.2, 0.4)
+        m.save_config()
+        m.load_config()
+        self.assertEqual((m.SETTINGS['offset_x_arty'], m.SETTINGS['offset_y_arty']), (0.2, -0.1))
+        self.assertEqual((m.SETTINGS['offset_x'], m.SETTINGS['offset_y']), (-0.2, 0.4))
+        s = m.sanitize_settings(dict(offset_x=0.3, offset_y=-0.2, offset_y_arty=0))
+        self.assertEqual((s['offset_x_arty'], s['offset_y_arty']), (0.3, 0.0))
+        s = m.sanitize_settings(dict(offset_x_arty=-2, offset_y_arty='bad', offset_y_arcade=0.1))
+        self.assertEqual((s['offset_x_arty'], s['offset_y_arty']), (-0.5, 0.1))
+
     def test_settings_change_callback_ignores_position_fields(self):
         module, temp_dir = load_mod_module()
         self.addCleanup(temp_dir.cleanup)
@@ -187,6 +201,8 @@ class PositionPersistenceTests(unittest.TestCase):
         self.assertNotIn('offset_y_arcade', variable_names)
         self.assertNotIn('offset_x_sniper', variable_names)
         self.assertNotIn('offset_y_sniper', variable_names)
+        self.assertNotIn('offset_x_arty', variable_names)
+        self.assertNotIn('offset_y_arty', variable_names)
 
 
     def test_drag_lock_persists_independently_of_builtin_enable_switch(self):
@@ -337,6 +353,49 @@ class GamefaceTests(unittest.TestCase):
         self.assertEqual(values, ('0.127', '1.25s'))
         self.assertFalse(self.labels)
 
+    def test_spg_cameras_share_a_position_but_not_the_sniper_appearance(self):
+        m = self.mod
+        m.SETTINGS.update(offset_x_arcade=0.2, offset_y_arcade=0.1, offset_x_sniper=-0.2, offset_y_sniper=0.3,
+                          offset_x_arty=0.05, offset_y_arty=-0.25)
+        m.SETTINGS['sniper_profile'] = dict(m._appearance(m.SETTINGS), hud_style='Bracket')
+        self.hud.update(0.3, 1.0)
+        self.windows[0]._frame(self.bounds)
+        for mode, x, y, style in (('strategic', 0.05, -0.25, 'Minimal'), ('arcade', 0.2, 0.1, 'Minimal'),
+                                  ('arty', 0.05, -0.25, 'Minimal'), ('sniper', -0.2, 0.3, 'Bracket')):
+            self.handler.ctrlModeName = mode
+            self.hud.update(0.3, 1.0)
+            layout = self.frames[-1][0]
+            self.assertEqual((layout['x'], layout['y'], layout['style']), (x, y, style))
+
+    def test_dual_and_twin_gun_drags_persist_as_sniper_across_vehicles(self):
+        m = self.mod
+        m.SETTINGS.update(offset_x_arcade=0.15, offset_y_arcade=-0.05)
+        m.SETTINGS['sniper_profile'] = dict(m._appearance(m.SETTINGS), hud_style='Bracket')
+        cursor = SimpleNamespace(inWindow=True, position=(960, 540))
+        m.GUI.mcursor = lambda: cursor
+        m.Keys = SimpleNamespace(KEY_LEFTMOUSE=1)
+        m.BigWorld.isKeyDown = lambda key: key == m.Keys.KEY_LEFTMOUSE
+        event = SimpleNamespace(key=1, isMouseButton=lambda: True, isCtrlDown=lambda: True)
+
+        for mode in ('dualgun', 'twinGun'):
+            with self.subTest(mode=mode):
+                self.handler.ctrlModeName = mode
+                self.hud.update(0.3, 1.0)
+                self.windows[0]._frame(self.bounds)
+                m._HUD_DRAG._on_key_down(event)
+                cursor.position = (1152, 648)
+                m._HUD_DRAG.on_mouse_delta(192, 108)
+                m._HUD_DRAG._on_key_up(event)
+                m.load_config()
+                for view in (mode, 'arcade', 'sniper'):
+                    self.handler.ctrlModeName = view
+                    self.hud.update(0.3, 1.0)
+                    layout = self.frames[-1][0]
+                    expected = (0.15, -0.05, 'Minimal') if view == 'arcade' else (0.1, 0.1, 'Bracket')
+                    self.assertEqual((layout['x'], layout['y'], layout['style']), expected)
+                m.SETTINGS.update(offset_x_sniper=0.0, offset_y_sniper=0.0)
+                cursor.position = (960, 540)
+
     def test_sniper_snapshot_has_independent_units_layout_and_time_style(self):
         m = self.mod
         profile = m._appearance(m.SETTINGS)
@@ -446,6 +505,24 @@ class HudDragTests(unittest.TestCase):
         old_x, old_y = self.cursor.position
         self.cursor.position = (x, y)
         self.drag.on_mouse_delta(x - old_x, y - old_y)
+
+    def test_drag_in_either_spg_camera_only_moves_artillery(self):
+        m = self.module
+        handler = SimpleNamespace(ctrlModeName='strategic')
+        m.BigWorld.player = lambda: SimpleNamespace(inputHandler=handler)
+        m.SETTINGS.update(offset_x_arcade=-0.3, offset_y_sniper=0.25)
+        self.cursor.position = (960, 540)
+        self.drag._on_key_down(self.event)
+        self.move(1152, 648)
+        self.drag._on_key_up(self.event)
+        handler.ctrlModeName = 'arty'
+        self.drag._on_key_down(self.event)
+        self.move(1344, 756)
+        self.drag._on_key_up(self.event)
+        self.assertEqual(self.saved, [(0.1, 0.1), (0.2, 0.2)])
+        for mode, expected in (('strategic', (0.2, 0.2)), ('arcade', (-0.3, 0.0)), ('sniper', (0.0, 0.25))):
+            handler.ctrlModeName = mode
+            self.assertEqual(m._get_active_offsets(), expected)
 
     def test_drag_lock_blocks_both_keydown_and_delta_only_start(self):
         self.module.SETTINGS['disable_dragging'] = True

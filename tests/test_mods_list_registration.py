@@ -210,7 +210,8 @@ class SettingsProviderTests(unittest.TestCase):
 
     def test_profile_actions_roundtrip_only_appearance_and_reject_bad_imports(self):
         m = self.load()
-        m.SETTINGS.update(offset_y_arcade=0.3, offset_x_sniper=-0.15, disable_dragging=True)
+        m.SETTINGS.update(offset_y_arcade=0.3, offset_x_sniper=-0.15, offset_x_arty=0.2, offset_y_arty=-0.2,
+                          disable_dragging=True)
         changes = {}
         api = types.SimpleNamespace(setControlValue=lambda linkage, key, val: changes.update({key: val}))
         preview = m._MenuPreview(api)
@@ -225,6 +226,7 @@ class SettingsProviderTests(unittest.TestCase):
         self.assertEqual(m.SETTINGS['sniper_profile']['hud_style'], 'Ribbon')
         self.assertEqual(m.SETTINGS['sniper_profile']['time_size'], 23)
         self.assertNotIn('offset_x_sniper', m._read_profile(2))
+        self.assertNotIn('offset_x_arty', m._read_profile(2))
         self.assertEqual(m._read_profile(), m._read_profile(2))
         preview.changed(m.MOD_ID, {'hud_style': 1, 'time_size': 0, 'animations': True})
         for row, name in [('slot_actions', 'load'), ('io', 'import'), ('sniper', 'load')]:
@@ -246,6 +248,7 @@ class SettingsProviderTests(unittest.TestCase):
         m.load_config()
         self.assertIsNone(m.SETTINGS['sniper_profile'])
         self.assertTrue(all(m.SETTINGS[k] == 0 for k in m.POSITION_SETTING_KEYS))
+        self.assertEqual((m.SETTINGS['offset_x_arty'], m.SETTINGS['offset_y_arty']), (0.0, 0.0))
 
     def test_native_panel_owns_settings_when_both_menus_are_installed(self):
         native = _SettingsMenu({'disable_dragging': True, 'show_aim_time': False})
@@ -266,9 +269,10 @@ class SettingsProviderTests(unittest.TestCase):
         native = _SettingsMenu()
         install_settings_menu(self, 'gui.aslainMenu', native)
         module = self.load()
-        module.SETTINGS.update(offset_x_arcade=0.15, offset_y_sniper=-0.1)
+        module.SETTINGS.update(offset_x_arcade=0.15, offset_y_sniper=-0.1, offset_x_arty=0.12, offset_y_arty=-0.2)
         native.callbacks[module.MOD_ID](module.MOD_ID, {
             'enabled': False, 'disable_dragging': True, 'offset_x_arcade': 0, 'offset_y_sniper': 0,
+            'offset_x_arty': 0, 'offset_y_arty': 0,
         })
         with open(module.CONFIG_RELATIVE_PATH) as config:
             saved = json.load(config)
@@ -276,6 +280,7 @@ class SettingsProviderTests(unittest.TestCase):
         self.assertTrue(saved['disable_dragging'])
         self.assertEqual(saved['offset_x_arcade'], 0.15)
         self.assertEqual(saved['offset_y_sniper'], -0.1)
+        self.assertEqual((saved['offset_x_arty'], saved['offset_y_arty']), (0.12, -0.2))
 
     def test_unavailable_gameface_uses_original_menu_and_mods_list(self):
         native, legacy = _SettingsMenu(), _SettingsMenu()
