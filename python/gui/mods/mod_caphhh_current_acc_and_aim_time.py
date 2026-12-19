@@ -130,7 +130,7 @@ _LOCALIZATION = {
         'hud_style': 'HUD style (Gameface)',
         'hud_presets': 'Presets',
         'hud_preview': 'Preview',
-        'text_shadow_tip': 'Draw a dark offset copy behind the text.',
+        'text_shadow_tip': 'Draw a soft dark halo behind the text.',
         'text_shadow_alpha_tip': 'Shadow opacity ranges from 0 (invisible) to 1 (strongest).',
     },
     'zh_cn': {

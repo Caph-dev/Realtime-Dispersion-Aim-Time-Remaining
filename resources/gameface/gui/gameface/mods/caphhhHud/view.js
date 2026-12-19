@@ -22,15 +22,18 @@
             if (layout !== model.layout) {
                 layout = model.layout;
                 state = JSON.parse(layout);
-                var w = Math.round(state.width / state.scale);
-                var h = Math.round(state.height / state.scale);
+                var scale = state.scale > 0 ? state.scale : 1;
+                var exactW = state.width / scale;
+                var exactH = state.height / scale;
+                var w = Math.ceil(exactW);
+                var h = Math.ceil(exactH);
                 if (canvas.width !== state.width) canvas.width = state.width;
                 if (canvas.height !== state.height) canvas.height = state.height;
+                canvas.style.width = exactW + 'rem';
+                canvas.style.height = exactH + 'rem';
                 if (width !== w || height !== h) {
                     width = w;
                     height = h;
-                    canvas.style.width = w + 'rem';
-                    canvas.style.height = h + 'rem';
                     viewEnv.resizeViewRem(w, h);
                     // The Python controller handles all input, including Ctrl+drag.
                     viewEnv.setHitAreaPaddingsRem(0, 0, h, w, 15);

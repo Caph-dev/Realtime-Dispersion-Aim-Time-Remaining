@@ -41,7 +41,8 @@
                 labelWidth = s.labelGap + measure(ctx, label, labelFont, labelSize).width;
             }
         }
-        return {value: value, font: font, size: size, label: label, labelFamily: family, labelFont: labelFont,
+        return {value: value, font: font, size: size, weight: weight, family: family,
+            label: label, labelFamily: family, labelFont: labelFont,
             labelSize: labelSize, metrics: metrics, width: metrics.width + labelWidth,
             time: time, alpha: separate ? s.timeAlpha : s.alpha, x: 0, y: 0};
     }
@@ -100,7 +101,8 @@
         var maxH = size;
         if (a.label) maxH = Math.max(maxH, a.labelSize);
         if (b && b.label) maxH = Math.max(maxH, b.labelSize);
-        var pad = 6 + Math.ceil(s.outlineWidth + maxH * 0.12);
+        var haloPad = s.shadow && s.shadowAlpha ? Math.max(8, Math.min(14, Math.round(maxH * 0.4))) : 0;
+        var pad = 6 + Math.ceil(s.outlineWidth + maxH * 0.12) + (haloPad ? haloPad + 8 : 0);
         var extra = Math.max(8, maxH * 0.4);
         var half = width / 2 + pad + extra;
         var labelOver = Math.max(0, (maxH - size) * 0.5);
@@ -123,9 +125,15 @@
         x = Math.round(x);
         y = Math.round(y - size / 2);
         if (shadow && s.shadowAlpha) {
-            ctx.globalAlpha = alpha * s.shadowAlpha;
             ctx.fillStyle = '#000000';
-            ctx.fillText(value, x + 2, y + 2);
+            ctx.strokeStyle = '#000000';
+            ctx.lineJoin = ctx.lineCap = 'round';
+            ctx.globalAlpha = alpha * s.shadowAlpha * 0.5;
+            ctx.lineWidth = width + 6;
+            ctx.strokeText(value, x, y);
+            ctx.globalAlpha = alpha * s.shadowAlpha * 0.65;
+            ctx.lineWidth = width + 3;
+            ctx.strokeText(value, x, y);
         }
         if (width && s.outlineAlpha) {
             ctx.globalAlpha = alpha * s.outlineAlpha;
@@ -244,6 +252,150 @@
         return sprite;
     }
 
+    function ensureBuffer(buf, w, h) {
+        if (buf.canvas.width < w || buf.canvas.height < h) {
+            buf.canvas.width = Math.max(buf.canvas.width, w);
+            buf.canvas.height = Math.max(buf.canvas.height, h);
+        }
+        buf.ctx.globalAlpha = 1;
+        buf.ctx.clearRect(0, 0, buf.canvas.width, buf.canvas.height);
+    }
+
+    function makeBuffer(doc) {
+        var canvas = doc.createElement('canvas');
+        var ctx = canvas.getContext && canvas.getContext('2d');
+        return ctx ? {canvas: canvas, ctx: ctx} : null;
+    }
+
+    function blit(dst, src, sw, sh, dw, dh, alpha) {
+        dst.ctx.globalAlpha = alpha;
+        dst.ctx.drawImage(src.canvas, 0, 0, sw, sh, 0, 0, dw, dh);
+    }
+
+    // Rasterize value text at 4x (above Gameface's 32px SDF threshold) and box-downsample
+    // 4x -> 2x -> 1x so fill and strokeText outline stay crisp at battle sizes. When shadow
+    // is enabled, build a centered soft ambient halo via a 2:1 bilinear pyramid (Gameface
+    // Canvas 2D does not support shadowBlur/shadowOffsetX/Y/shadowColor).
+    // Reuses scratch buffers per line to avoid per-frame allocations.
+    function valueSprite(ch, doc, slotIndex, l, s, color) {
+        if (!doc || !doc.createElement) return null;
+        if (!ch.scratch) ch.scratch = [];
+        var slot = ch.scratch[slotIndex];
+        if (!slot) {
+            var hi = makeBuffer(doc);
+            var mid = makeBuffer(doc);
+            if (!hi || !mid) return null;
+            slot = ch.scratch[slotIndex] = {hi: hi, mid: mid, mips: null, key: null};
+        }
+        var width = s.outlineWidth && s.outlineAlpha ? s.outlineWidth : 0;
+        var shadowAlpha = s.shadow && s.shadowAlpha ? s.shadowAlpha : 0;
+        var key = [l.value, l.family, l.weight, l.size, color,
+            width ? s.outline : '', width, width ? s.outlineAlpha : 0, shadowAlpha].join('|');
+        if (slot.key === key) return slot;
+
+        var useHalo = false;
+        if (shadowAlpha) {
+            if (!slot.mips) {
+                var q1 = makeBuffer(doc), q2 = makeBuffer(doc), q4 = makeBuffer(doc), q8 = makeBuffer(doc);
+                if (q1 && q2 && q4 && q8) slot.mips = [q1, q2, q4, q8];
+            }
+            useHalo = !!slot.mips;
+        }
+
+        var hctx = slot.hi.ctx;
+        var hiSize = l.size * 4;
+        var hiFont = l.weight + ' ' + hiSize + 'px ' + l.family;
+        hctx.font = hiFont;
+        hctx.textBaseline = 'top';
+        var measured = hctx.measureText(l.value);
+        var measuredWidth = measured.width || l.metrics.width * 4;
+        var haloPad = useHalo ? Math.max(8, Math.min(14, Math.round(l.size * 0.4))) : 0;
+        var pad = Math.ceil(width / 2) + haloPad + 4;
+        var rawW1 = Math.max(1, Math.ceil(measuredWidth / 4) + pad * 2);
+        var rawH1 = Math.max(1, Math.ceil(l.size * 1.4) + pad * 2);
+        var w1 = useHalo ? Math.ceil(rawW1 / 8) * 8 : rawW1;
+        var h1 = useHalo ? Math.ceil(rawH1 / 8) * 8 : rawH1;
+        var w2 = w1 * 2, h2 = h1 * 2;
+        var w4 = w1 * 4, h4 = h1 * 4;
+        var ox = pad * 4, oy = pad * 4;
+
+        ensureBuffer(slot.hi, w4, h4);
+        ensureBuffer(slot.mid, w2, h2);
+
+        if (useHalo) {
+            var q1b = slot.mips[0], q2b = slot.mips[1], q4b = slot.mips[2], q8b = slot.mips[3];
+            var wq2 = w1 / 2, hq2 = h1 / 2;
+            var wq4 = w1 / 4, hq4 = h1 / 4;
+            var wq8 = w1 / 8, hq8 = h1 / 8;
+
+            // Black expanded silhouette at 4x (2px past outer outline edge).
+            hctx.font = hiFont;
+            hctx.textAlign = 'left';
+            hctx.textBaseline = 'top';
+            hctx.lineJoin = hctx.lineCap = 'round';
+            hctx.globalAlpha = 1;
+            hctx.strokeStyle = '#000000';
+            hctx.fillStyle = '#000000';
+            hctx.lineWidth = (width + 4) * 4;
+            hctx.strokeText(l.value, ox, oy);
+            hctx.fillText(l.value, ox, oy);
+
+            // Exact 2:1 downsample pyramid preserves pixel-center symmetry.
+            blit(slot.mid, slot.hi, w4, h4, w2, h2, 1);
+            ensureBuffer(q1b, w1, h1);
+            blit(q1b, slot.mid, w2, h2, w1, h1, 1);
+            ensureBuffer(q2b, wq2, hq2);
+            blit(q2b, q1b, w1, h1, wq2, hq2, 1);
+            ensureBuffer(q4b, wq4, hq4);
+            blit(q4b, q2b, wq2, hq2, wq4, hq4, 1);
+            ensureBuffer(q8b, wq8, hq8);
+            blit(q8b, q4b, wq4, hq4, wq8, hq8, 1);
+
+            // Tight halo layer (q4 -> q2 -> q1 -> mid).
+            ensureBuffer(q2b, wq2, hq2);
+            blit(q2b, q4b, wq4, hq4, wq2, hq2, 1);
+            ensureBuffer(q1b, w1, h1);
+            blit(q1b, q2b, wq2, hq2, w1, h1, 1);
+            ensureBuffer(slot.mid, w2, h2);
+            blit(slot.mid, q1b, w1, h1, w2, h2, shadowAlpha);
+
+            // Wide soft halo layer (q8 -> q4 -> q2 -> q1 -> mid).
+            ensureBuffer(q4b, wq4, hq4);
+            blit(q4b, q8b, wq8, hq8, wq4, hq4, 1);
+            ensureBuffer(q2b, wq2, hq2);
+            blit(q2b, q4b, wq4, hq4, wq2, hq2, 1);
+            ensureBuffer(q1b, w1, h1);
+            blit(q1b, q2b, wq2, hq2, w1, h1, 1);
+            blit(slot.mid, q1b, w1, h1, w2, h2, Math.min(1, shadowAlpha * 0.85));
+
+            ensureBuffer(slot.hi, w4, h4);
+        }
+
+        hctx.font = hiFont;
+        hctx.textAlign = 'left';
+        hctx.textBaseline = 'top';
+        hctx.lineJoin = hctx.lineCap = 'round';
+        if (width) {
+            hctx.globalAlpha = s.outlineAlpha;
+            hctx.strokeStyle = s.outline;
+            hctx.lineWidth = width * 4;
+            hctx.strokeText(l.value, ox, oy);
+        }
+        hctx.globalAlpha = 1;
+        hctx.fillStyle = color;
+        hctx.fillText(l.value, ox, oy);
+
+        blit(slot.mid, slot.hi, w4, h4, w2, h2, 1);
+
+        slot.sw = w2;
+        slot.sh = h2;
+        slot.w = w1;
+        slot.h = h1;
+        slot.pad = pad;
+        slot.key = measured.width ? key : null;
+        return slot;
+    }
+
     function paint(ch) {
         var ctx = ch.ctx, s = ch.state, g = ch.geometry, v = ch.shown;
         clear(ch);
@@ -259,8 +411,17 @@
         var doc = ch.canvas.ownerDocument || window.document;
         for (var i = 0; i < g.lines.length; i++) {
             var l = g.lines[i], opacity = l.alpha * v.opacity;
+            var valueColor = l.time ? v.time : v.color;
+            var vSprite = valueSprite(ch, doc, i, l, s, valueColor);
             ctx.save();
-            glyph(ctx, s, l.value, l.font, l.size, l.x, l.y, l.time ? v.time : v.color, opacity, s.outlineWidth, s.shadow);
+            if (vSprite) {
+                var vx = Math.round(l.x) - vSprite.pad;
+                var vy = Math.round(l.y - l.size / 2) - vSprite.pad;
+                ctx.globalAlpha = opacity;
+                ctx.drawImage(vSprite.mid.canvas, 0, 0, vSprite.sw, vSprite.sh, vx, vy, vSprite.w, vSprite.h);
+            } else {
+                glyph(ctx, s, l.value, l.font, l.size, l.x, l.y, valueColor, opacity, s.outlineWidth, s.shadow);
+            }
             ctx.restore();
             if (l.label) {
                 var lx = Math.round(l.x + l.metrics.width + s.labelGap);
