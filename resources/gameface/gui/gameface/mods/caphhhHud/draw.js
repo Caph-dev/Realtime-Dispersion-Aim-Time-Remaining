@@ -5,6 +5,8 @@
     var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)');
     var metricsByKey = {}, metricKeys = [];
     var spritesByKey = {}, spriteKeys = [];
+    var glyphSpritesByKey = {}, glyphSpriteKeys = [];
+    var HALO_RINGS = [[1.5, 0.12, 12], [3.0, 0.07, 16], [5.0, 0.045, 20], [7.5, 0.025, 24]];
 
     function measure(ctx, text, font, px) {
         var key = font + ':' + text;
@@ -25,8 +27,8 @@
         var size = separate ? s.timeSize : s.size;
         var weight = separate ? s.timeWeight : s.weight;
         var value = time ? s.time : s.dispersion;
-        var family = s.font === 'Condensed' ? 'PFDINMax, "Arial Narrow", sans-serif' :
-            s.font === 'Mono' ? 'monospace' : 'Warhelios, sans-serif';
+        var family = s.font === 'Condensed' ? 'CaphHudCondensed, PFDINMax, "Arial Narrow", sans-serif' :
+            s.font === 'Mono' ? 'CaphHudMono, "Maple Mono", monospace' : 'CaphHudSans, Warhelios, sans-serif';
         var font = weight + ' ' + size + 'px ' + family;
         var label = s.minimalLabels ? (time ? 'AIM' : 'DISP') : '';
         var labelSize = s.labelSize ? Math.max(8, Math.round(s.labelSize)) : Math.max(8, Math.round(size * 0.45));
@@ -101,8 +103,8 @@
         var maxH = size;
         if (a.label) maxH = Math.max(maxH, a.labelSize);
         if (b && b.label) maxH = Math.max(maxH, b.labelSize);
-        var haloPad = s.shadow && s.shadowAlpha ? Math.max(8, Math.min(14, Math.round(maxH * 0.4))) : 0;
-        var pad = 6 + Math.ceil(s.outlineWidth + maxH * 0.12) + (haloPad ? haloPad + 8 : 0);
+        var haloPad = s.shadow && s.shadowAlpha ? 10 : 0;
+        var pad = 6 + Math.ceil(s.outlineWidth + maxH * 0.12) + haloPad;
         var extra = Math.max(8, maxH * 0.4);
         var half = width / 2 + pad + extra;
         var labelOver = Math.max(0, (maxH - size) * 0.5);
@@ -120,26 +122,38 @@
                 bottom: Math.min(canvas.height, Math.ceil(y + below * scale))}};
     }
 
+    function fillRing(ctx, text, ox, oy, radius, ringStep, minSteps) {
+        if (radius <= 0) {
+            ctx.fillText(text, ox, oy);
+            return;
+        }
+        var step = Math.min(ringStep, radius);
+        for (var r = radius; r > 0; r -= step) {
+            var count = Math.max(minSteps, Math.ceil(Math.PI * (r / 2)));
+            for (var k = 0; k < count; k++) {
+                var angle = (Math.PI * 2 * k) / count;
+                ctx.fillText(text, ox + Math.cos(angle) * r, oy + Math.sin(angle) * r);
+            }
+            if (r - step <= 0) break;
+        }
+        ctx.fillText(text, ox, oy);
+    }
+
     function glyph(ctx, s, value, font, size, x, y, color, alpha, width, shadow) {
         ctx.font = font;
         x = Math.round(x);
         y = Math.round(y - size / 2);
         if (shadow && s.shadowAlpha) {
             ctx.fillStyle = '#000000';
-            ctx.strokeStyle = '#000000';
-            ctx.lineJoin = ctx.lineCap = 'round';
-            ctx.globalAlpha = alpha * s.shadowAlpha * 0.5;
-            ctx.lineWidth = width + 6;
-            ctx.strokeText(value, x, y);
-            ctx.globalAlpha = alpha * s.shadowAlpha * 0.65;
-            ctx.lineWidth = width + 3;
-            ctx.strokeText(value, x, y);
+            ctx.globalAlpha = alpha * s.shadowAlpha * 0.25;
+            fillRing(ctx, value, x, y, width * 0.5 + 3, 2, 8);
+            ctx.globalAlpha = alpha * s.shadowAlpha * 0.35;
+            fillRing(ctx, value, x, y, width * 0.5 + 1.5, 1.5, 8);
         }
         if (width && s.outlineAlpha) {
             ctx.globalAlpha = alpha * s.outlineAlpha;
-            ctx.strokeStyle = s.outline;
-            ctx.lineWidth = width;
-            ctx.strokeText(value, x, y);
+            ctx.fillStyle = s.outline;
+            fillRing(ctx, value, x, y, width * 0.5, 1, 8);
         }
         ctx.globalAlpha = alpha;
         ctx.fillStyle = color;
@@ -252,148 +266,114 @@
         return sprite;
     }
 
-    function ensureBuffer(buf, w, h) {
-        if (buf.canvas.width < w || buf.canvas.height < h) {
-            buf.canvas.width = Math.max(buf.canvas.width, w);
-            buf.canvas.height = Math.max(buf.canvas.height, h);
-        }
-        buf.ctx.globalAlpha = 1;
-        buf.ctx.clearRect(0, 0, buf.canvas.width, buf.canvas.height);
-    }
+    function makeGlyphSprite(doc, chText, family, weight, size, kind, color, outlineWidth) {
+        var rOut = outlineWidth * 0.5;
+        var key = kind === 'F' ? ('F|' + chText + '|' + family + '|' + weight + '|' + size + '|' + color) :
+            kind === 'O' ? ('O|' + chText + '|' + family + '|' + weight + '|' + size + '|' + color + '|' + outlineWidth) :
+            ('H|' + chText + '|' + family + '|' + weight + '|' + size + '|' + outlineWidth);
+        if (glyphSpritesByKey[key]) return glyphSpritesByKey[key];
+        var hi = doc.createElement('canvas');
+        var hctx = hi.getContext && hi.getContext('2d');
+        var mid = doc.createElement('canvas');
+        var mctx = mid.getContext && mid.getContext('2d');
+        if (!hctx || !mctx) return null;
 
-    function makeBuffer(doc) {
-        var canvas = doc.createElement('canvas');
-        var ctx = canvas.getContext && canvas.getContext('2d');
-        return ctx ? {canvas: canvas, ctx: ctx} : null;
-    }
-
-    function blit(dst, src, sw, sh, dw, dh, alpha) {
-        dst.ctx.globalAlpha = alpha;
-        dst.ctx.drawImage(src.canvas, 0, 0, sw, sh, 0, 0, dw, dh);
-    }
-
-    // Rasterize value text at 4x (above Gameface's 32px SDF threshold) and box-downsample
-    // 4x -> 2x -> 1x so fill and strokeText outline stay crisp at battle sizes. When shadow
-    // is enabled, build a centered soft ambient halo via a 2:1 bilinear pyramid (Gameface
-    // Canvas 2D does not support shadowBlur/shadowOffsetX/Y/shadowColor).
-    // Reuses scratch buffers per line to avoid per-frame allocations.
-    function valueSprite(ch, doc, slotIndex, l, s, color) {
-        if (!doc || !doc.createElement) return null;
-        if (!ch.scratch) ch.scratch = [];
-        var slot = ch.scratch[slotIndex];
-        if (!slot) {
-            var hi = makeBuffer(doc);
-            var mid = makeBuffer(doc);
-            if (!hi || !mid) return null;
-            slot = ch.scratch[slotIndex] = {hi: hi, mid: mid, mips: null, key: null};
-        }
-        var width = s.outlineWidth && s.outlineAlpha ? s.outlineWidth : 0;
-        var shadowAlpha = s.shadow && s.shadowAlpha ? s.shadowAlpha : 0;
-        var key = [l.value, l.family, l.weight, l.size, color,
-            width ? s.outline : '', width, width ? s.outlineAlpha : 0, shadowAlpha].join('|');
-        if (slot.key === key) return slot;
-
-        var useHalo = false;
-        if (shadowAlpha) {
-            if (!slot.mips) {
-                var q1 = makeBuffer(doc), q2 = makeBuffer(doc), q4 = makeBuffer(doc), q8 = makeBuffer(doc);
-                if (q1 && q2 && q4 && q8) slot.mips = [q1, q2, q4, q8];
-            }
-            useHalo = !!slot.mips;
-        }
-
-        var hctx = slot.hi.ctx;
-        var hiSize = l.size * 4;
-        var hiFont = l.weight + ' ' + hiSize + 'px ' + l.family;
+        var hiSize = size * 4;
+        var hiFont = weight + ' ' + hiSize + 'px ' + family;
         hctx.font = hiFont;
         hctx.textBaseline = 'top';
-        var measured = hctx.measureText(l.value);
-        var measuredWidth = measured.width || l.metrics.width * 4;
-        var haloPad = useHalo ? Math.max(8, Math.min(14, Math.round(l.size * 0.4))) : 0;
-        var pad = Math.ceil(width / 2) + haloPad + 4;
-        var rawW1 = Math.max(1, Math.ceil(measuredWidth / 4) + pad * 2);
-        var rawH1 = Math.max(1, Math.ceil(l.size * 1.4) + pad * 2);
-        var w1 = useHalo ? Math.ceil(rawW1 / 8) * 8 : rawW1;
-        var h1 = useHalo ? Math.ceil(rawH1 / 8) * 8 : rawH1;
+        var measured = hctx.measureText(chText);
+        var measuredWidth = measured.width || hiSize * 0.6;
+        var pad = kind === 'H' ? Math.ceil(rOut) + 11 :
+            kind === 'O' ? Math.ceil(rOut) + 3 : 3;
+        var w1 = Math.max(1, Math.ceil(measuredWidth / 4) + pad * 2);
+        var h1 = Math.max(1, Math.ceil(size * 1.4) + pad * 2);
         var w2 = w1 * 2, h2 = h1 * 2;
         var w4 = w1 * 4, h4 = h1 * 4;
         var ox = pad * 4, oy = pad * 4;
 
-        ensureBuffer(slot.hi, w4, h4);
-        ensureBuffer(slot.mid, w2, h2);
-
-        if (useHalo) {
-            var q1b = slot.mips[0], q2b = slot.mips[1], q4b = slot.mips[2], q8b = slot.mips[3];
-            var wq2 = w1 / 2, hq2 = h1 / 2;
-            var wq4 = w1 / 4, hq4 = h1 / 4;
-            var wq8 = w1 / 8, hq8 = h1 / 8;
-
-            // Black expanded silhouette at 4x (2px past outer outline edge).
-            hctx.font = hiFont;
-            hctx.textAlign = 'left';
-            hctx.textBaseline = 'top';
-            hctx.lineJoin = hctx.lineCap = 'round';
-            hctx.globalAlpha = 1;
-            hctx.strokeStyle = '#000000';
-            hctx.fillStyle = '#000000';
-            hctx.lineWidth = (width + 4) * 4;
-            hctx.strokeText(l.value, ox, oy);
-            hctx.fillText(l.value, ox, oy);
-
-            // Exact 2:1 downsample pyramid preserves pixel-center symmetry.
-            blit(slot.mid, slot.hi, w4, h4, w2, h2, 1);
-            ensureBuffer(q1b, w1, h1);
-            blit(q1b, slot.mid, w2, h2, w1, h1, 1);
-            ensureBuffer(q2b, wq2, hq2);
-            blit(q2b, q1b, w1, h1, wq2, hq2, 1);
-            ensureBuffer(q4b, wq4, hq4);
-            blit(q4b, q2b, wq2, hq2, wq4, hq4, 1);
-            ensureBuffer(q8b, wq8, hq8);
-            blit(q8b, q4b, wq4, hq4, wq8, hq8, 1);
-
-            // Tight halo layer (q4 -> q2 -> q1 -> mid).
-            ensureBuffer(q2b, wq2, hq2);
-            blit(q2b, q4b, wq4, hq4, wq2, hq2, 1);
-            ensureBuffer(q1b, w1, h1);
-            blit(q1b, q2b, wq2, hq2, w1, h1, 1);
-            ensureBuffer(slot.mid, w2, h2);
-            blit(slot.mid, q1b, w1, h1, w2, h2, shadowAlpha);
-
-            // Wide soft halo layer (q8 -> q4 -> q2 -> q1 -> mid).
-            ensureBuffer(q4b, wq4, hq4);
-            blit(q4b, q8b, wq8, hq8, wq4, hq4, 1);
-            ensureBuffer(q2b, wq2, hq2);
-            blit(q2b, q4b, wq4, hq4, wq2, hq2, 1);
-            ensureBuffer(q1b, w1, h1);
-            blit(q1b, q2b, wq2, hq2, w1, h1, 1);
-            blit(slot.mid, q1b, w1, h1, w2, h2, Math.min(1, shadowAlpha * 0.85));
-
-            ensureBuffer(slot.hi, w4, h4);
-        }
-
+        // Immutable write-once offscreen canvases (identical to labelSprite): never clearRect,
+        // resize, or rewrite after creation, preventing Gameface texture-pool aliasing/ghosting.
+        hi.width = w4;
+        hi.height = h4;
         hctx.font = hiFont;
         hctx.textAlign = 'left';
         hctx.textBaseline = 'top';
-        hctx.lineJoin = hctx.lineCap = 'round';
-        if (width) {
-            hctx.globalAlpha = s.outlineAlpha;
-            hctx.strokeStyle = s.outline;
-            hctx.lineWidth = width * 4;
-            hctx.strokeText(l.value, ox, oy);
+        if (kind === 'H') {
+            hctx.fillStyle = '#000000';
+            for (var ri = 0; ri < HALO_RINGS.length; ri++) {
+                var ring = HALO_RINGS[ri];
+                var rr = (rOut + ring[0]) * 4;
+                var count = ring[2];
+                hctx.globalAlpha = ring[1];
+                for (var k = 0; k < count; k++) {
+                    var angle = (Math.PI * 2 * k) / count;
+                    hctx.fillText(chText, ox + Math.cos(angle) * rr, oy + Math.sin(angle) * rr);
+                }
+            }
+        } else if (kind === 'O') {
+            hctx.fillStyle = color;
+            hctx.globalAlpha = 1;
+            fillRing(hctx, chText, ox, oy, outlineWidth * 2, 8, 8);
+        } else {
+            hctx.fillStyle = color;
+            hctx.globalAlpha = 1;
+            hctx.fillText(chText, ox, oy);
         }
-        hctx.globalAlpha = 1;
-        hctx.fillStyle = color;
-        hctx.fillText(l.value, ox, oy);
 
-        blit(slot.mid, slot.hi, w4, h4, w2, h2, 1);
+        mid.width = w2;
+        mid.height = h2;
+        mctx.drawImage(hi, 0, 0, w4, h4, 0, 0, w2, h2);
+        var sprite = {canvas: mid, sw: w2, sh: h2, w: w1, h: h1, pad: pad};
+        if (measured.width) {
+            if (glyphSpriteKeys.length === 192) delete glyphSpritesByKey[glyphSpriteKeys.shift()];
+            glyphSpriteKeys.push(key);
+            glyphSpritesByKey[key] = sprite;
+        }
+        return sprite;
+    }
 
-        slot.sw = w2;
-        slot.sh = h2;
-        slot.w = w1;
-        slot.h = h1;
-        slot.pad = pad;
-        slot.key = measured.width ? key : null;
-        return slot;
+    // Draw value line using immutable 4x->2x->1x per-glyph layer sprites (halo, outline, fill).
+    // Returns false when offscreen canvas creation is unavailable so caller can fall back to glyph().
+    function drawValueLine(ctx, doc, l, s, color, opacity) {
+        if (!doc || !doc.createElement) return false;
+        var width = s.outlineWidth && s.outlineAlpha ? s.outlineWidth : 0;
+        var shadowAlpha = s.shadow && s.shadowAlpha ? s.shadowAlpha : 0;
+        var startX = Math.round(l.x);
+        var gy = Math.round(l.y - l.size / 2);
+        ctx.font = l.font;
+        var items = [];
+        for (var ci = 0; ci < l.value.length; ci++) {
+            var chText = l.value.charAt(ci);
+            if (chText === ' ') continue;
+            var prefixW = ci === 0 ? 0 : ctx.measureText(l.value.slice(0, ci)).width;
+            var gx = Math.round(startX + prefixW);
+            var fill = makeGlyphSprite(doc, chText, l.family, l.weight, l.size, 'F', color, width);
+            if (!fill) return false;
+            var outline = width ? makeGlyphSprite(doc, chText, l.family, l.weight, l.size, 'O', s.outline, width) : null;
+            var halo = shadowAlpha ? makeGlyphSprite(doc, chText, l.family, l.weight, l.size, 'H', '#000000', width) : null;
+            items.push({x: gx, fill: fill, outline: outline, halo: halo});
+        }
+        if (shadowAlpha) {
+            ctx.globalAlpha = opacity * shadowAlpha;
+            for (var hi = 0; hi < items.length; hi++) {
+                var h = items[hi].halo;
+                if (h) ctx.drawImage(h.canvas, 0, 0, h.sw, h.sh, items[hi].x - h.pad, gy - h.pad, h.w, h.h);
+            }
+        }
+        if (width) {
+            ctx.globalAlpha = opacity * s.outlineAlpha;
+            for (var oi = 0; oi < items.length; oi++) {
+                var o = items[oi].outline;
+                if (o) ctx.drawImage(o.canvas, 0, 0, o.sw, o.sh, items[oi].x - o.pad, gy - o.pad, o.w, o.h);
+            }
+        }
+        ctx.globalAlpha = opacity;
+        for (var fi = 0; fi < items.length; fi++) {
+            var f = items[fi].fill;
+            ctx.drawImage(f.canvas, 0, 0, f.sw, f.sh, items[fi].x - f.pad, gy - f.pad, f.w, f.h);
+        }
+        return true;
     }
 
     function paint(ch) {
@@ -412,14 +392,8 @@
         for (var i = 0; i < g.lines.length; i++) {
             var l = g.lines[i], opacity = l.alpha * v.opacity;
             var valueColor = l.time ? v.time : v.color;
-            var vSprite = valueSprite(ch, doc, i, l, s, valueColor);
             ctx.save();
-            if (vSprite) {
-                var vx = Math.round(l.x) - vSprite.pad;
-                var vy = Math.round(l.y - l.size / 2) - vSprite.pad;
-                ctx.globalAlpha = opacity;
-                ctx.drawImage(vSprite.mid.canvas, 0, 0, vSprite.sw, vSprite.sh, vx, vy, vSprite.w, vSprite.h);
-            } else {
+            if (!drawValueLine(ctx, doc, l, s, valueColor, opacity)) {
                 glyph(ctx, s, l.value, l.font, l.size, l.x, l.y, valueColor, opacity, s.outlineWidth, s.shadow);
             }
             ctx.restore();

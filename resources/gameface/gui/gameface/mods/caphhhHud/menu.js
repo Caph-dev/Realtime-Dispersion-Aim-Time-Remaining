@@ -2,9 +2,37 @@
 // OpenWG loads this script only in the Aslain window that owns our child view.
 (function () {
     'use strict';
-    var id, model, timer, observer, subscription, state, hud, note, host;
+    var id, model, timer, observer, subscription, state, hud, note, host, fontStyle;
     var selector = '.mm-opts[data-mod="caphhh.realtimeDispersionAimTimeRemaining"] .mm-image-frame';
     var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var fontCss = [
+        "@font-face{font-family:'CaphHudSans';font-style:normal;font-weight:400;src:url('coui://gui/gameface/fonts/Warhelios-Regular.ttf') format('truetype')}",
+        "@font-face{font-family:'CaphHudSans';font-style:normal;font-weight:500;src:url('coui://gui/gameface/fonts/Warhelios-Regular.ttf') format('truetype')}",
+        "@font-face{font-family:'CaphHudSans';font-style:normal;font-weight:600;src:url('coui://gui/gameface/fonts/Warhelios-Bold.ttf') format('truetype')}",
+        "@font-face{font-family:'CaphHudSans';font-style:normal;font-weight:700;src:url('coui://gui/gameface/fonts/Warhelios-Bold.ttf') format('truetype')}",
+        "@font-face{font-family:'CaphHudCondensed';font-style:normal;font-weight:400;src:url('coui://gui/gameface/fonts/pfdinmax/PFDINMax-CompressedRegular.ttf') format('truetype')}",
+        "@font-face{font-family:'CaphHudCondensed';font-style:normal;font-weight:500;src:url('coui://gui/gameface/fonts/pfdinmax/PFDINMax-CompressedMedium.ttf') format('truetype')}",
+        "@font-face{font-family:'CaphHudCondensed';font-style:normal;font-weight:600;src:url('coui://gui/gameface/fonts/pfdinmax/PFDINMax-CompressedSemiBold.ttf') format('truetype')}",
+        "@font-face{font-family:'CaphHudCondensed';font-style:normal;font-weight:700;src:url('coui://gui/gameface/fonts/pfdinmax/PFDINMax-CompressedBold.ttf') format('truetype')}",
+        "@font-face{font-family:'CaphHudMono';font-style:normal;font-weight:400;src:url('coui://gui/gameface/mods/caphhhHud/fonts/MapleMono-Regular.ttf') format('truetype')}",
+        "@font-face{font-family:'CaphHudMono';font-style:normal;font-weight:500;src:url('coui://gui/gameface/mods/caphhhHud/fonts/MapleMono-Medium.ttf') format('truetype')}",
+        "@font-face{font-family:'CaphHudMono';font-style:normal;font-weight:600;src:url('coui://gui/gameface/mods/caphhhHud/fonts/MapleMono-SemiBold.ttf') format('truetype')}",
+        "@font-face{font-family:'CaphHudMono';font-style:normal;font-weight:700;src:url('coui://gui/gameface/mods/caphhhHud/fonts/MapleMono-Bold.ttf') format('truetype')}"
+    ].join('');
+
+    function ensureFonts() {
+        var existing = document.getElementById('caphhh-hud-fonts');
+        if (existing) {
+            fontStyle = existing;
+            return;
+        }
+        var head = document.head || document.getElementsByTagName('head')[0] || document.documentElement;
+        if (!head) return;
+        fontStyle = document.createElement('style');
+        fontStyle.id = 'caphhh-hud-fonts';
+        fontStyle.textContent = fontCss;
+        head.appendChild(fontStyle);
+    }
 
     function paint() {
         if (!hud || !state) return;
@@ -45,6 +73,7 @@
         host = target;
         state = hud = null;
         if (!host) return;
+        ensureFonts();
         hud = surface('canvas');
         note = surface('div');
         note.style.cssText = 'position:absolute;left:6rem;bottom:4rem;font-size:14rem;color:white;background-color:rgba(0,0,0,0.65);pointer-events:none;';
@@ -79,6 +108,7 @@
     window.addEventListener('unload', function () {
         window.clearTimeout(timer);
         if (observer) observer.disconnect();
+        if (fontStyle && fontStyle.parentNode) fontStyle.parentNode.removeChild(fontStyle);
         if (model) {
             engine.off('viewEnv.onDataChanged', onData);
             viewEnv.removeDataChangedCallback(subscription, id);
